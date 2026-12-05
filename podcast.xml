@@ -10,6 +10,24 @@
     <itunes:category text="Technology"/>
     <itunes:image href="https://hachimarua.github.io/ai-podcast/cover.png"/>
     <item>
+      <title>AI実装ラボ｜【試作・柱①】AI統括者の承認ゲート設計とEvals</title>
+      <description>AI実装ラボ（5〜10分）｜テーマ: 【試作・柱①】AI統括者の承認ゲート設計とEvals</description>
+      <pubDate>Sun, 06 Dec 2026 06:45:02 +0900</pubDate>
+      <enclosure url="https://hachimarua.github.io/ai-podcast/episodes/podcast_20261206_064502.mp3" length="2576877" type="audio/mpeg"/>
+      <guid isPermaLink="false">podcast_20261206_064502.mp3</guid>
+      <itunes:author>Antigravity Agent</itunes:author>
+      <itunes:duration>05:54</itunes:duration>
+    </item>
+    <item>
+      <title>AI実装ラボ｜【試作・柱③】Fail-Open/Fail-ClosedとAI時代の失敗設計</title>
+      <description>AI実装ラボ（5〜10分）｜テーマ: 【試作・柱③】Fail-Open/Fail-ClosedとAI時代の失敗設計</description>
+      <pubDate>Sun, 06 Dec 2026 06:45:01 +0900</pubDate>
+      <enclosure url="https://hachimarua.github.io/ai-podcast/episodes/podcast_20261206_064501.mp3" length="2296557" type="audio/mpeg"/>
+      <guid isPermaLink="false">podcast_20261206_064501.mp3</guid>
+      <itunes:author>Antigravity Agent</itunes:author>
+      <itunes:duration>05:18</itunes:duration>
+    </item>
+    <item>
       <title>Daily Brief｜エヌビディアとElith、日本の金融特化ペルソナ合成データを公開</title>
       <description>Daily Brief（4〜6分）｜テーマ: エヌビディアとElith、日本の金融特化ペルソナ合成データを公開</description>
       <pubDate>Tue, 10 Nov 2026 04:18:44 +0900</pubDate>
