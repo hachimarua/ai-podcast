@@ -237,7 +237,7 @@ class SarashinaManifestTests(unittest.TestCase):
 
 
 class WorkflowScriptSelectionTests(unittest.TestCase):
-    def test_pipeline_uses_gemini38_without_cloud_blocked_providers(self):
+    def test_pipeline_uses_gemini4_neon_without_cloud_blocked_providers(self):
         path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                             ".github", "workflows", "podcast.yml")
         with open(path, encoding="utf-8") as handle:
@@ -247,7 +247,8 @@ class WorkflowScriptSelectionTests(unittest.TestCase):
         step = content[start: end if end != -1 else None]
 
         self.assertIn('SCRIPT_PROVIDER: "gemini"', step)
-        self.assertIn('GEMINI_MODEL_NAME: "gemini-3.8-flash"', step)
+        self.assertIn('GEMINI_MODEL_NAME: "gemini-4-neon"', step)
+        self.assertIn('PODCAST_EPISODE_FORMAT: "stock"', step)
         self.assertNotIn("SARASHINA_API_KEY:", step)
         self.assertNotIn("OPENAI_API_KEY:", step)
 

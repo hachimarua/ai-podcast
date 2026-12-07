@@ -60,9 +60,13 @@ PUBLIC_CHECK_KEYS = {
     "source_hedging", "hedge_line_count", "max_allowed_hedge_lines", "sample_hedge_lines",
     # 番組冒頭・終了挨拶の安定化記録。
     "greetings", "opening_present", "closing_present", "opening_fallback_added", "closing_fallback_added",
+    # リニューアル3本柱ストック番組の記録。
+    "pillar", "scheduled_pillar", "pillar_fallback_reason", "curriculum_id",
 }
 PUBLIC_CHECK_STRINGS = PUBLIC_NEWS_SOURCES | {
-    "daily", "lab", "world", "japan", "research", "official", "reporting",
+    "daily", "lab", "stock", "world", "japan", "research", "official", "reporting",
+    "orchestrator", "adopted_tech", "fundamentals",
+    "no_adopted_tech_stock", "no_fundamentals_stock",
     "notion_match", "least_recent_source", "fresh_japan_lane", "different_source",
     "candidate_fallback", "official_basis", "corroborating_source",
     "weekly_primary_candidate", "weekly_diverse_candidate",
@@ -210,12 +214,13 @@ def public_deterministic_checks(checks: dict[str, Any] | None) -> dict[str, Any]
             return value if -1_000_000_000 <= value <= 1_000_000_000 else None
         if type(value) is float:
             return value if math.isfinite(value) and abs(value) <= 1_000_000_000 else None
-        if value is None and key == "format_fallback_reason":
+        if value is None and key in {"format_fallback_reason", "pillar_fallback_reason", "curriculum_id"}:
             return None
         if isinstance(value, str):
             if (
                 value in PUBLIC_CHECK_STRINGS
                 or re.fullmatch(r"formats-v[1-9][0-9]*", value)
+                or (key == "curriculum_id" and re.fullmatch(r"orch-[0-9]{2,3}", value))
                 or (key == "model" and PUBLIC_MODEL_NAME.fullmatch(value))
             ):
                 return value
@@ -399,8 +404,8 @@ def build_manifest(
     editorial_profile_version: str | None = None,
     public_topic: str | None = None,
 ) -> dict[str, Any]:
-    if episode_format is not None and episode_format not in {"daily", "lab"}:
-        raise ValueError("episode_format must be daily or lab")
+    if episode_format is not None and episode_format not in {"daily", "lab", "stock"}:
+        raise ValueError("episode_format must be daily, lab, or stock")
     if editorial_profile_version is not None and not re.fullmatch(
         r"editorial-v[1-9][0-9]*", editorial_profile_version
     ):

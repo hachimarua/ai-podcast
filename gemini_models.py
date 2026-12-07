@@ -5,11 +5,19 @@ from __future__ import annotations
 
 DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
 
+# 台本執筆の既定モデル（リニューアル後の週3回ストック番組では Gemini 4 Neon を使用）。
+DEFAULT_SCRIPT_GEMINI_MODEL = "gemini-4-neon"
+
 # 音声監査（シャドーQA）専用の既定モデル。
 # 台本生成モデルとは分離し、音声監査はFlashを使う。
 DEFAULT_AUDIO_QA_MODEL = "gemini-3.8-flash"
 
-MODERN_GEMINI_FLASH_PREFIXES = ("gemini-3.6-flash", "gemini-3.7-flash", "gemini-3.8-flash")
+MODERN_GEMINI_FLASH_PREFIXES = (
+    "gemini-3.6-flash",
+    "gemini-3.7-flash",
+    "gemini-3.8-flash",
+    "gemini-4-",
+)
 
 MODEL_ALIASES = {
     "gemini-3.1-pro": DEFAULT_GEMINI_MODEL,

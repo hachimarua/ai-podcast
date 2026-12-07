@@ -26,7 +26,7 @@ Apple WatchのSiriから起動する3本のショートカット向けに、`new
 
 ## 定期実行（Cron）とテレメトリ
 
-- 毎日 19:17 UTC（04:17 JST）に Cron トリガーが発火し、GitHub Actions の `podcast.yml` を workflow dispatch します。
+- 毎週 日・火・金 19:17 UTC（月・水・土 04:17 JST）に Cron トリガーが発火し、GitHub Actions の `podcast.yml` を workflow dispatch します。
 - Cloudflare Workers Issues が有効化されており、GitHub dispatch 失敗（トークン欠落・GitHub API 4xx/5xx・ネットワーク障害等）は固定シグナル `ai_radio_dispatch_failed`（1障害 = 1イベント）として集約されます。
 - GitHub の raw response body、認証トークン、リクエスト本文、および voice feedback の発話本文（`raw_utterance`）等はテレメトリログへ出力されません。
 

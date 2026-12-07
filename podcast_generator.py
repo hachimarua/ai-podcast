@@ -10,6 +10,7 @@ import xml.etree.ElementTree as ET
 from xml.dom import minidom
 from dotenv import load_dotenv
 from episode_history import safe_public_text
+from stock_pillars import PILLAR_LABELS
 
 # 環境変数をロード
 load_dotenv()
@@ -21,7 +22,7 @@ FEED_FILENAME = "podcast.xml"
 
 # ポッドキャスト情報
 PODCAST_TITLE = "朝の5分AI学習ラジオ"
-PODCAST_DESCRIPTION = "Notionに蓄積したAI用語の復習と、ホワイトリストソースから収集した最新AIニュースを掛け合わせた、毎朝の自律学習ポッドキャストです。"
+PODCAST_DESCRIPTION = "AIチーム統括者ナレッジ・導入技術の解説・普遍基礎の再解釈の3本柱を週3回（月・水・土）届けるストック型AI学習ポッドキャストです。"
 PODCAST_LANGUAGE = "ja"
 
 def get_local_ip():
@@ -92,11 +93,20 @@ def _manifest_episode_metadata(base_dir, filename):
         return None
 
     episode_format = manifest.get("episode_format")
-    if episode_format not in {"daily", "lab"}:
+    if episode_format not in {"daily", "lab", "stock"}:
         return None
     topic = safe_public_text(
         manifest.get("public_topic", ""), fallback="最新AIニュース", max_length=160
     )
+    if episode_format == "stock":
+        checks = manifest.get("deterministic_checks")
+        pillar = checks.get("pillar") if isinstance(checks, dict) else None
+        label = PILLAR_LABELS.get(pillar, "AI学習ラジオ")
+        duration = "6〜8分"
+        return {
+            "title": f"{label}｜{topic}",
+            "description": f"{label}（{duration}）｜テーマ: {topic}",
+        }
     label = "Daily Brief" if episode_format == "daily" else "AI実装ラボ"
     duration = "4〜6分" if episode_format == "daily" else "5〜10分"
     return {

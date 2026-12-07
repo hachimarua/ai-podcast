@@ -2,6 +2,7 @@
   "audio_sha256": "be77981659517d5d5da6b93d934ab8fa615f3ddf3203202124b6f6f4ac5460ac",
   "broadcast_date": "2026-12-06",
   "deterministic_checks": {
+    "curriculum_id": "orch-36",
     "dialogue_roles": {
       "explainer": "アミ",
       "navigator": "ケンジ"
@@ -12,6 +13,8 @@
       "opening_fallback_added": false,
       "opening_present": true
     },
+    "pillar": "orchestrator",
+    "scheduled_pillar": "orchestrator",
     "script_generation": {
       "calls": [
         {
@@ -34,7 +37,7 @@
   },
   "duration_seconds": 354,
   "editorial_profile_version": "editorial-v1",
-  "episode_format": "lab",
+  "episode_format": "stock",
   "episode_id": "podcast_20261206_064502",
   "gemini_qa_summary": {
     "issues": [],
@@ -43,8 +46,8 @@
   "generated_at": "2026-12-05T21:46:15.910487+00:00",
   "news_urls": [],
   "pipeline_version": "phase8",
-  "primary_topic": "【試作・柱①】AI統括者の承認ゲート設計とEvals",
-  "public_topic": "【試作・柱①】AI統括者の承認ゲート設計とEvals",
+  "primary_topic": "AI統括者の承認ゲート設計とEvals",
+  "public_topic": "AI統括者の承認ゲート設計とEvals",
   "publish_status": "published",
   "schema_version": 1,
   "script_minhash": [

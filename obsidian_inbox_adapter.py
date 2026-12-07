@@ -106,9 +106,15 @@ def scan_promoted_notes(vault: Path) -> list[PromotedNote]:
         if not body:
             raise ObsidianIntakeError(f"Promoted note is empty: {path.name}")
         structured = _is_structured(metadata, body)
+        meta_headers: list[str] = []
         created = metadata.get("created", "")
         if re.fullmatch(r"\d{4}-\d{2}-\d{2}", created):
-            body = f"学習日: {created}\n\n{body}"
+            meta_headers.append(f"学習日: {created}")
+        category = metadata.get("category", "")
+        if category in {"基礎", "導入技術"}:
+            meta_headers.append(f"種別: {category}")
+        if meta_headers:
+            body = "\n".join(meta_headers) + f"\n\n{body}"
         if len(body) > MAX_NOTE_CHARACTERS:
             raise ObsidianIntakeError(f"Promoted note exceeds {MAX_NOTE_CHARACTERS} characters: {path.name}")
 

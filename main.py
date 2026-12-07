@@ -52,7 +52,21 @@ from episode_formats import (
     validate_script_length,
 )
 from gemini_audio_qa import run_shadow_audio_qa, write_improvement_proposal
-from gemini_models import normalize_gemini_model
+from gemini_models import (
+    DEFAULT_GEMINI_MODEL,
+    DEFAULT_SCRIPT_GEMINI_MODEL,
+    normalize_gemini_model,
+)
+from stock_pillars import (
+    PILLAR_LABELS,
+    extract_manifest_curriculum_id,
+    extract_manifest_pillar,
+    load_all_published_manifests,
+    load_orchestrator_curriculum,
+    pick_supporting_news,
+    resolve_pillar,
+    select_curriculum_topic,
+)
 from phase10_trial import (
     build_trial_report,
     match_news_for_trial_anchor,
@@ -174,103 +188,185 @@ async def async_main():
         f"解説者={dialogue_role_plan['explainer']}"
     )
     
-    # 1. Notion(またはモック)から復習用語を抽出
-    print("\n[Step 1] Notionから復習用語を抽出しています...")
-    if trial_anchor:
-        selected_terms = []
-        print(
-            f"Phase 10固定テーマ {trial_anchor} を使用するため、"
-            "Notionの復習項目は読み込みません。"
-        )
-    elif episode_format == "lab":
-        selected_terms = []
-        print(
-            "日曜のWeekly AI Reviewは復習を休み、今週のAIニュースから"
-            "知っておく価値の高い内容を自由に編集します。"
-        )
-    else:
-        selected_terms = select_terms_for_review(
-            format_spec.max_review_terms,
-            recent_manifests=history_manifests,
-            preferred_term_keys=(existing_today or {}).get("selected_term_keys"),
-        )
-    if not trial_anchor and episode_format != "lab":
-        if not selected_terms:
-            print("過去3回または直近3日と重ならない復習項目がないため、最新ニュース特集へ切り替えます。")
-        else:
-            print(f"【本日の復習用語】: {len(selected_terms)}件を採用しました。")
-        
-    # 2. ホワイトリストソースからニュースを収集
-    print("\n[Step 2] 信頼できるソース(ホワイトリスト)から最新ニュースを収集しています...")
-    all_news = collect_latest_news(
-        max_entries_per_feed=10 if trial_anchor else 5,
-        episode_format=episode_format,
-    )
-    all_news, recent_news_removed = exclude_recent_news(all_news, history_manifests)
-    print(
-        f"新規ニュース {len(all_news)} 件を採用候補にしました。"
-        f"過去3回で使用済みの {recent_news_removed} 件は除外しました。"
-    )
-    if not all_news and not selected_terms:
-        raise RuntimeError(
-            "No fresh Notion terms or news remain after the past-three-episodes filter"
-        )
-    
-    # 3. ニュースと用語のマッチング
-    print("\n[Step 3] ニュースと復習用語の関連性をチェックしています...")
-    if trial_anchor:
-        matched, unmatched = match_news_for_trial_anchor(all_news, trial_anchor)
-    else:
-        matched, unmatched = match_news_with_words(all_news, selected_terms)
-    print(f"関連ニュース: {len(matched)} 件 / その他のニュース: {len(unmatched)} 件")
-    
-    for m in matched:
-        print(f" -> 関連あり: [{m['source']}] {m['title']}")
+    # 1〜3. 番組形式に応じて素材を選定
+    scheduled_pillar = None
+    pillar = None
+    pillar_fallback_reason = None
+    curriculum_topic = None
+    selected_terms = []
+    all_news = []
+    broadcast_news = []
+    news_selection = {}
 
-    if episode_format == "lab":
-        try:
-            lab_candidates = matched if trial_anchor else matched + unmatched
-            broadcast_news, news_selection = select_news_for_lab(
-                lab_candidates,
-                history_manifests,
-                max_items=format_spec.max_news_items,
+    if episode_format == "stock":
+        scheduled_pillar = resolve_pillar(
+            run_now_jst,
+            override=os.getenv("PODCAST_PILLAR", "auto"),
+            existing_pillar=extract_manifest_pillar(existing_today),
+        )
+        pillar = scheduled_pillar
+        print(f"\n[Step 1] 3本柱ストック番組の選定を開始します（予定柱: {PILLAR_LABELS[pillar]}）...")
+        all_published_manifests = load_all_published_manifests(manifests_dir)
+
+        if pillar == "adopted_tech":
+            selected_terms = select_terms_for_review(
+                format_spec.max_review_terms,
+                recent_manifests=history_manifests,
+                preferred_term_keys=(existing_today or {}).get("selected_term_keys"),
+                category="導入技術",
             )
-        except LabSourceError as exc:
-            if trial_mode or (
-                existing_today and existing_today.get("episode_format") == "lab"
-            ):
-                raise
-            format_fallback_reason = "insufficient_weekly_lab_topic"
-            print(f"[Format Fallback] {exc}; Daily Briefへ切り替えます。")
-            episode_format = "daily"
-            format_spec = formats_config.formats[episode_format]
+            if not selected_terms:
+                pillar_fallback_reason = "no_adopted_tech_stock"
+                pillar = "orchestrator"
+                print("[Pillar Fallback] Notionに未消化の「導入技術」在庫がないため、柱①（AI統括ナレッジ）へ切り替えます。")
+        elif pillar == "fundamentals":
+            selected_terms = select_terms_for_review(
+                format_spec.max_review_terms,
+                recent_manifests=history_manifests,
+                preferred_term_keys=(existing_today or {}).get("selected_term_keys"),
+                category="基礎",
+            )
+            if not selected_terms:
+                pillar_fallback_reason = "no_fundamentals_stock"
+                pillar = "orchestrator"
+                print("[Pillar Fallback] Notionに選出可能な「基礎」項目がないため、柱①（AI統括ナレッジ）へ切り替えます。")
+
+        if pillar == "orchestrator":
+            curriculum = load_orchestrator_curriculum()
+            curriculum_topic = select_curriculum_topic(
+                curriculum,
+                all_published_manifests,
+                recent_manifests=history_manifests,
+                preferred_curriculum_id=extract_manifest_curriculum_id(existing_today),
+            )
+            print(f"【本日のカリキュラムテーマ】: [{curriculum_topic.id}] {curriculum_topic.title}")
+            print("\n[Step 2] 参考実例として公式・信頼ソースを任意取得しています（失敗しても続行）...")
+            try:
+                collected = collect_latest_news(
+                    max_entries_per_feed=3,
+                    episode_format="daily",
+                )
+                all_news, _ = exclude_recent_news(collected, history_manifests)
+                broadcast_news = pick_supporting_news(
+                    curriculum_topic.keywords,
+                    all_news,
+                    max_items=format_spec.max_news_items,
+                )
+            except Exception as exc:
+                print(f"[Info] 参考実例の取得をスキップし、カリキュラム単独で構成します ({type(exc).__name__})。")
+                broadcast_news = []
+            if broadcast_news:
+                print(f" -> 参考実例を1件添えます: [{broadcast_news[0]['source']}] {broadcast_news[0]['title']}")
+            else:
+                print(" -> 該当する参考実例なし。カリキュラム単独で深く解説します。")
+        else:
+            print(f"【本日の主役テーマ（{PILLAR_LABELS[pillar]}）】: {selected_terms[0]['name']}")
+
+        selected_matched = []
+        selected_general = list(broadcast_news)
+    else:
+        # 1. Notion(またはモック)から復習用語を抽出
+        print("\n[Step 1] Notionから復習用語を抽出しています...")
+        if trial_anchor:
+            selected_terms = []
+            print(
+                f"Phase 10固定テーマ {trial_anchor} を使用するため、"
+                "Notionの復習項目は読み込みません。"
+            )
+        elif episode_format == "lab":
+            selected_terms = []
+            print(
+                "日曜のWeekly AI Reviewは復習を休み、今週のAIニュースから"
+                "知っておく価値の高い内容を自由に編集します。"
+            )
+        else:
+            selected_terms = select_terms_for_review(
+                format_spec.max_review_terms,
+                recent_manifests=history_manifests,
+                preferred_term_keys=(existing_today or {}).get("selected_term_keys"),
+            )
+        if not trial_anchor and episode_format != "lab":
+            if not selected_terms:
+                print("過去3回または直近3日と重ならない復習項目がないため、最新ニュース特集へ切り替えます。")
+            else:
+                print(f"【本日の復習用語】: {len(selected_terms)}件を採用しました。")
+            
+        # 2. ホワイトリストソースからニュースを収集
+        print("\n[Step 2] 信頼できるソース(ホワイトリスト)から最新ニュースを収集しています...")
+        all_news = collect_latest_news(
+            max_entries_per_feed=10 if trial_anchor else 5,
+            episode_format=episode_format,
+        )
+        all_news, recent_news_removed = exclude_recent_news(all_news, history_manifests)
+        print(
+            f"新規ニュース {len(all_news)} 件を採用候補にしました。"
+            f"過去3回で使用済みの {recent_news_removed} 件は除外しました。"
+        )
+        if not all_news and not selected_terms:
+            raise RuntimeError(
+                "No fresh Notion terms or news remain after the past-three-episodes filter"
+            )
+        
+        # 3. ニュースと用語のマッチング
+        print("\n[Step 3] ニュースと復習用語の関連性をチェックしています...")
+        if trial_anchor:
+            matched, unmatched = match_news_for_trial_anchor(all_news, trial_anchor)
+        else:
+            matched, unmatched = match_news_with_words(all_news, selected_terms)
+        print(f"関連ニュース: {len(matched)} 件 / その他のニュース: {len(unmatched)} 件")
+        
+        for m in matched:
+            print(f" -> 関連あり: [{m['source']}] {m['title']}")
+
+        if episode_format == "lab":
+            try:
+                lab_candidates = matched if trial_anchor else matched + unmatched
+                broadcast_news, news_selection = select_news_for_lab(
+                    lab_candidates,
+                    history_manifests,
+                    max_items=format_spec.max_news_items,
+                )
+            except LabSourceError as exc:
+                if trial_mode or (
+                    existing_today and existing_today.get("episode_format") == "lab"
+                ):
+                    raise
+                format_fallback_reason = "insufficient_weekly_lab_topic"
+                print(f"[Format Fallback] {exc}; Daily Briefへ切り替えます。")
+                episode_format = "daily"
+                format_spec = formats_config.formats[episode_format]
+                broadcast_news, news_selection = select_news_for_broadcast(
+                    matched,
+                    unmatched,
+                    history_manifests,
+                    max_items=format_spec.max_news_items,
+                )
+        else:
             broadcast_news, news_selection = select_news_for_broadcast(
                 matched,
                 unmatched,
                 history_manifests,
                 max_items=format_spec.max_news_items,
             )
-    else:
-        broadcast_news, news_selection = select_news_for_broadcast(
-            matched,
-            unmatched,
-            history_manifests,
-            max_items=format_spec.max_news_items,
-        )
-    if not broadcast_news:
-        raise RuntimeError("No news candidates remain for the current broadcast")
-    selected_matched = [item for item in broadcast_news if item["_matched_for_review"]]
-    selected_general = [item for item in broadcast_news if not item["_matched_for_review"]]
-    print(f"本日のニュース構成（{format_spec.display_name} 1本）:")
-    for item in broadcast_news:
-        print(
-            f" -> [{item['lane']}] [{item['source']}] {item['title']}"
-            f" ({item['_selection_reason']})"
-        )
+        if not broadcast_news:
+            raise RuntimeError("No news candidates remain for the current broadcast")
+        selected_matched = [item for item in broadcast_news if item["_matched_for_review"]]
+        selected_general = [item for item in broadcast_news if not item["_matched_for_review"]]
+        print(f"本日のニュース構成（{format_spec.display_name} 1本）:")
+        for item in broadcast_news:
+            print(
+                f" -> [{item['lane']}] [{item['source']}] {item['title']}"
+                f" ({item['_selection_reason']})"
+            )
         
     # 4. Gemini APIを用いて日本語対話ラジオ台本を生成
     print("\n[Step 4] LLMを呼び出し、対話型ラジオ台本を生成しています...")
-    model_name = normalize_gemini_model(os.getenv("GEMINI_MODEL_NAME"))
+    default_script_model = (
+        DEFAULT_SCRIPT_GEMINI_MODEL if episode_format == "stock" else DEFAULT_GEMINI_MODEL
+    )
+    model_name = normalize_gemini_model(
+        os.getenv("GEMINI_MODEL_NAME"), default=default_script_model
+    )
     reset_script_generation_log()
     if script_provider() == "sarashina":
         print(
@@ -291,6 +387,11 @@ async def async_main():
     # モデルがフォーマット例の "[セリフ]" を書き写した件数。累積で監査に残す。
     template_markers_removed = 0
 
+    stock_script_kwargs = (
+        {"pillar": pillar, "curriculum_topic": curriculum_topic}
+        if episode_format == "stock"
+        else {}
+    )
     raw_script = generate_radio_script(
         selected_terms,
         selected_matched,
@@ -300,6 +401,7 @@ async def async_main():
         episode_format=episode_format,
         spec=format_spec,
         role_plan=dialogue_role_plan,
+        **stock_script_kwargs,
     )
     script, generated_public_topic, markers_removed = split_and_clean_script_output(raw_script)
     template_markers_removed += markers_removed
@@ -315,9 +417,9 @@ async def async_main():
     used_news_only_fallback = False
 
     if first_similarity >= duplicate_threshold:
-        if episode_format == "lab":
+        if episode_format in {"lab", "stock"}:
             raise RuntimeError(
-                f"Lab script is too similar to a recent episode ({first_similarity:.2f}); "
+                f"{episode_format.capitalize()} script is too similar to a recent episode ({first_similarity:.2f}); "
                 "automatic news-only conversion is not allowed"
             )
         if script_regenerations_used >= script_regeneration_limit:
@@ -383,6 +485,7 @@ async def async_main():
             spec=format_spec,
             length_retry=True,
             role_plan=dialogue_role_plan,
+            **stock_script_kwargs,
         )
         retry_script, retry_public_topic, markers_removed = split_and_clean_script_output(raw_script)
         template_markers_removed += markers_removed
@@ -457,6 +560,7 @@ async def async_main():
             repetition_retry=is_repetition_error,
             hedging_retry=is_hedging_error,
             role_plan=dialogue_role_plan,
+            **stock_script_kwargs,
         )
         retry_script, retry_public_topic, markers_removed = split_and_clean_script_output(raw_script)
         template_markers_removed += markers_removed
@@ -486,7 +590,16 @@ async def async_main():
         source_hedging = retry_source_hedging
 
     # 冒頭・終了挨拶の安定化（欠落時のみ軽量fallbackを追加し、ジョブを止めない）
-    script_topic = generated_public_topic or (broadcast_news[0].get("title") if broadcast_news else "")
+    fallback_topic_title = (
+        curriculum_topic.title
+        if curriculum_topic is not None
+        else (
+            selected_terms[0].get("name", "")
+            if episode_format == "stock" and selected_terms
+            else (broadcast_news[0].get("title") if broadcast_news else "")
+        )
+    )
+    script_topic = generated_public_topic or fallback_topic_title
     try:
         script, greetings_info = ensure_script_greetings(
             script,
@@ -559,6 +672,7 @@ async def async_main():
             spec=format_spec,
             duration_retry=True,
             role_plan=dialogue_role_plan,
+            **stock_script_kwargs,
         )
         script, generated_public_topic, markers_removed = split_and_clean_script_output(raw_script)
         template_markers_removed += markers_removed
@@ -674,13 +788,56 @@ async def async_main():
             archived_path = os.path.join(base_dir, "episodes", archived_filename)
             duration_seconds = int(MP3(archived_path).info.length)
             original_topic = (
-                broadcast_news[0].get("title", "最新AIニュース")
-                if broadcast_news
-                else "最新AIニュース"
+                curriculum_topic.title
+                if episode_format == "stock" and curriculum_topic is not None
+                else (
+                    selected_terms[0].get("name", "AI学習トピック")
+                    if episode_format == "stock" and selected_terms
+                    else (
+                        broadcast_news[0].get("title", "最新AIニュース")
+                        if broadcast_news
+                        else "最新AIニュース"
+                    )
+                )
             )
             public_topic = choose_public_topic(original_topic, generated_public_topic)
             primary_topic = public_topic
             used_news = broadcast_news
+            checks_payload = {
+                "recent_episode_count": len(history_manifests),
+                "initial_script_similarity": round(first_similarity, 4),
+                "final_script_similarity": round(final_similarity, 4),
+                "duplicate_threshold": duplicate_threshold,
+                "used_news_only_fallback": used_news_only_fallback,
+                "news_selection": news_selection,
+                "audio_quality": audio_quality,
+                "script_length": script_length,
+                "script_regenerations_used": script_regenerations_used,
+                "dialogue_style": dialogue_style,
+                "dialogue_register": dialogue_register,
+                "script_repetition": script_repetition,
+                "template_markers_removed": template_markers_removed,
+                "placeholder_check": placeholder_check,
+                "source_hedging": source_hedging,
+                "dialogue_roles": dialogue_role_plan,
+                "dialogue_role_check": dialogue_role_check,
+                "scheduled_format": scheduled_format,
+                "format_fallback_reason": format_fallback_reason,
+                "format_config_version": formats_config.config_version,
+                "degradations": degradations,
+                "greetings": greetings_info,
+                "script_generation": script_generation_summary(),
+                "article_fetch": article_fetch_summary(),
+            }
+            if episode_format == "stock":
+                checks_payload.update(
+                    {
+                        "pillar": pillar,
+                        "scheduled_pillar": scheduled_pillar,
+                        "pillar_fallback_reason": pillar_fallback_reason,
+                        "curriculum_id": curriculum_topic.id if curriculum_topic else None,
+                    }
+                )
             manifest = build_manifest(
                 episode_id=episode_id,
                 broadcast_date=broadcast_date,
@@ -690,32 +847,7 @@ async def async_main():
                 script=script,
                 audio_path=archived_path,
                 duration_seconds=duration_seconds,
-                deterministic_checks={
-                    "recent_episode_count": len(history_manifests),
-                    "initial_script_similarity": round(first_similarity, 4),
-                    "final_script_similarity": round(final_similarity, 4),
-                    "duplicate_threshold": duplicate_threshold,
-                    "used_news_only_fallback": used_news_only_fallback,
-                    "news_selection": news_selection,
-                    "audio_quality": audio_quality,
-                    "script_length": script_length,
-                    "script_regenerations_used": script_regenerations_used,
-                    "dialogue_style": dialogue_style,
-                    "dialogue_register": dialogue_register,
-                    "script_repetition": script_repetition,
-                    "template_markers_removed": template_markers_removed,
-                    "placeholder_check": placeholder_check,
-                    "source_hedging": source_hedging,
-                    "dialogue_roles": dialogue_role_plan,
-                    "dialogue_role_check": dialogue_role_check,
-                    "scheduled_format": scheduled_format,
-                    "format_fallback_reason": format_fallback_reason,
-                    "format_config_version": formats_config.config_version,
-                    "degradations": degradations,
-                    "greetings": greetings_info,
-                    "script_generation": script_generation_summary(),
-                    "article_fetch": article_fetch_summary(),
-                },
+                deterministic_checks=checks_payload,
                 publish_status="published",
                 gemini_qa_summary=gemini_qa,
                 episode_format=episode_format,

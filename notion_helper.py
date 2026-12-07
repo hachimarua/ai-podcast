@@ -24,6 +24,17 @@ HEADERS = {
 }
 
 MOCK_FILE_PATH = os.path.join(os.path.dirname(__file__), "notion_mock_db.json")
+CATEGORY_FUNDAMENTALS = "基礎"
+CATEGORY_ADOPTED_TECH = "導入技術"
+VALID_CATEGORIES = (CATEGORY_FUNDAMENTALS, CATEGORY_ADOPTED_TECH)
+
+
+def normalize_term_category(value):
+    """Normalize Notion select category; unset or unknown values default to 基礎."""
+    cleaned = str(value or "").strip()
+    if cleaned == CATEGORY_ADOPTED_TECH:
+        return CATEGORY_ADOPTED_TECH
+    return CATEGORY_FUNDAMENTALS
 
 
 class NotionConfigurationError(RuntimeError):
@@ -134,12 +145,18 @@ def fetch_notion_terms():
             date_val = props.get("最終復習日", {}).get("date")
             if date_val:
                 last_reviewed = date_val.get("start")
+
+            # 種別の取得（「種別」selectプロパティ。未設定は既存68件と同じく「基礎」扱い）
+            category_select = props.get("種別", {}).get("select")
+            category_name = category_select.get("name") if isinstance(category_select, dict) else None
+            category = normalize_term_category(category_name)
                 
             terms.append({
                 "id": page.get("id"),
                 "name": name,
                 "review_count": review_count,
-                "last_reviewed": last_reviewed
+                "last_reviewed": last_reviewed,
+                "category": category,
             })
             
         has_more = data.get("has_more", False)
@@ -150,12 +167,21 @@ def fetch_notion_terms():
     return terms
 
 def select_terms_for_review(
-    count=3, recent_manifests=None, today=None, preferred_term_keys=None
+    count=3, recent_manifests=None, today=None, preferred_term_keys=None, category=None
 ):
     """Select fresh terms, or restore the exact term set for a same-day rerun."""
     terms = fetch_notion_terms()
     if not terms:
         return []
+    if category is not None:
+        normalized_category = normalize_term_category(category)
+        terms = [
+            term
+            for term in terms
+            if normalize_term_category(term.get("category")) == normalized_category
+        ]
+        if not terms:
+            return []
 
     recent_manifests = recent_manifests or []
     preferred_terms_locked = preferred_term_keys is not None

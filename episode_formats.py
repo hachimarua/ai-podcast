@@ -68,8 +68,8 @@ class AudioThresholdConfig(BaseModel):
 class FormatSpec(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    display_name: Literal["Daily Brief", "AI実装ラボ"]
-    duration_label: Literal["4〜6分", "5〜10分", "8〜12分"]
+    display_name: Literal["Daily Brief", "AI実装ラボ", "AI学習ラジオ（ストック版）"]
+    duration_label: Literal["4〜6分", "5〜10分", "6〜8分", "8〜12分"]
     prompt_character_min: int = Field(gt=0)
     prompt_character_max: int = Field(gt=0)
     hard_character_min: int = Field(gt=0)
@@ -110,16 +110,18 @@ class EpisodeFormatsConfig(BaseModel):
     timezone: Literal["Asia/Tokyo"]
     default_format: Literal["daily"]
     weekly_lab: WeeklyLabConfig
-    formats: dict[Literal["daily", "lab"], FormatSpec]
+    formats: dict[Literal["daily", "lab", "stock"], FormatSpec]
 
     @model_validator(mode="after")
     def validate_closed_formats(self):
-        if set(self.formats) != {"daily", "lab"}:
-            raise ValueError("formats must contain exactly daily and lab")
+        if set(self.formats) != {"daily", "lab", "stock"}:
+            raise ValueError("formats must contain exactly daily, lab, and stock")
         if self.formats["daily"].display_name != "Daily Brief":
             raise ValueError("daily display name is fixed")
         if self.formats["lab"].display_name != "AI実装ラボ":
             raise ValueError("lab display name is fixed for RSS compatibility")
+        if self.formats["stock"].display_name != "AI学習ラジオ（ストック版）":
+            raise ValueError("stock display name is fixed")
 
         daily = self.formats["daily"]
         lab = self.formats["lab"]
@@ -160,6 +162,26 @@ class EpisodeFormatsConfig(BaseModel):
             raise ValueError("weekly script target must center on 3000-3500 characters")
         if lab.speech_rate != "+10%":
             raise ValueError("lab speech rate is fixed at +10%")
+
+        stock = self.formats["stock"]
+        if stock.duration_label != "6〜8分" or (
+            stock.audio_thresholds.min_duration_seconds,
+            stock.audio_thresholds.target_duration_seconds,
+            stock.audio_thresholds.max_duration_seconds,
+            stock.audio_thresholds.hard_max_duration_seconds,
+        ) != (210.0, 360.0, 540.0, 720.0):
+            raise ValueError(
+                "stock must target 360 seconds with 210 floor, 540 warning, 720 hard max"
+            )
+        if (
+            stock.prompt_character_min,
+            stock.prompt_character_max,
+            stock.hard_character_min,
+            stock.hard_character_max,
+        ) != (2100, 2600, 1200, 4500):
+            raise ValueError("stock script target must center on 2100-2600 characters")
+        if stock.speech_rate != "+10%":
+            raise ValueError("stock speech rate is fixed at +10%")
         if not re.fullmatch(r"formats-v[1-9][0-9]*", self.config_version):
             raise ValueError("config_version must use formats-vN")
         return self
@@ -183,17 +205,17 @@ def resolve_episode_format(
     now_jst: datetime | None = None,
     override: str | None = None,
     existing_format: str | None = None,
-) -> Literal["daily", "lab"]:
+) -> Literal["daily", "lab", "stock"]:
     """Resolve once per run, locking to an existing same-day format when present."""
 
     if existing_format is not None:
-        if existing_format not in {"daily", "lab"}:
+        if existing_format not in {"daily", "lab", "stock"}:
             raise EpisodeFormatError("existing episode has an unknown format")
         return existing_format
 
     requested = (override or os.getenv("PODCAST_EPISODE_FORMAT", "auto")).strip().lower()
-    if requested not in {"auto", "daily", "lab"}:
-        raise EpisodeFormatError("PODCAST_EPISODE_FORMAT must be auto, daily, or lab")
+    if requested not in {"auto", "daily", "lab", "stock"}:
+        raise EpisodeFormatError("PODCAST_EPISODE_FORMAT must be auto, daily, lab, or stock")
     if requested != "auto":
         return requested
 

@@ -1,5 +1,11 @@
 {
-  "paused": true,
-  "paused_at": "2026-11-16",
-  "reason": "ユーザーがAudible聴取を優先しているため、明示的な再開指示があるまで自動生成・日次監査通知を休止"
+  "paused": false,
+  "resumed_at": "2026-12-07",
+  "schedule_weekdays": [
+    "monday",
+    "wednesday",
+    "saturday"
+  ],
+  "program_mode": "three_pillars",
+  "reason": "3本柱ストック型（月:AI統括ナレッジ / 水:導入技術解説 / 土:普遍基礎の再解釈）へ刷新し週3回配信を再開"
 }

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "config_version": "formats-v10",
+  "config_version": "formats-v11",
   "timezone": "Asia/Tokyo",
   "default_format": "daily",
   "weekly_lab": {
@@ -46,6 +46,29 @@
         "min_duration_seconds": 210.0,
         "max_duration_seconds": 600.0,
         "hard_max_duration_seconds": 1200.0,
+        "min_mean_volume_db": -28.0,
+        "max_mean_volume_db": -10.0,
+        "max_peak_volume_db": -0.1,
+        "max_long_silence_ratio": 0.15,
+        "silence_noise_db": -45.0,
+        "silence_min_seconds": 2.0
+      }
+    },
+    "stock": {
+      "display_name": "AI学習ラジオ（ストック版）",
+      "duration_label": "6〜8分",
+      "prompt_character_min": 2100,
+      "prompt_character_max": 2600,
+      "hard_character_min": 1200,
+      "hard_character_max": 4500,
+      "max_news_items": 1,
+      "max_review_terms": 1,
+      "speech_rate": "+10%",
+      "audio_thresholds": {
+        "target_duration_seconds": 360.0,
+        "min_duration_seconds": 210.0,
+        "max_duration_seconds": 540.0,
+        "hard_max_duration_seconds": 720.0,
         "min_mean_volume_db": -28.0,
         "max_mean_volume_db": -10.0,
         "max_peak_volume_db": -0.1,
