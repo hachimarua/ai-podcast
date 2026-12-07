@@ -8,7 +8,7 @@ from google import genai
 from google.genai import types
 from dotenv import load_dotenv
 import json
-from notion_helper import is_notion_configured
+from notion_helper import is_notion_configured, normalize_term_category
 from gemini_models import DEFAULT_GEMINI_MODEL, uses_legacy_sampling_parameters
 from api_client import ExternalServiceError, request_json
 
@@ -33,6 +33,7 @@ HEADERS = {
 OBSIDIAN_TITLE_PREFIX = "Obsidian｜"
 OBSIDIAN_TITLE_SEPARATOR = "｜"
 STUDY_DATE_LINE = re.compile(r"^学習日:\s*(\d{4}-\d{2}-\d{2})\s*$")
+CATEGORY_LINE = re.compile(r"^種別[:：]\s*(基礎|導入技術)\s*$")
 JUNK_TITLE = re.compile(
     r"^(no\s*content(\s*found)?|not\s*found|情報なし|内容なし|該当なし|不明|無題(のメモ)?|"
     r"n/?a|none|null|undefined|[-–—・.]+)$",
@@ -51,6 +52,15 @@ class StructuredStudyLog(BaseModel):
             "IT・AI・開発・技術・仕事の進め方など、学べる中身が少しでもあれば true にする。"
             "日記、予定、買い物メモ、雑談、体調や気分の記録、患者・診療の記録など、"
             "明らかに学習素材でないものだけ false にする。迷ったら true。"
+        ),
+    )
+    category: str = Field(
+        default="基礎",
+        description=(
+            "学習項目の種別。'導入技術' または '基礎' のいずれか。"
+            "新しく導入したツール・仕組み・設計パターン・運用改善の背景や要点なら '導入技術'、"
+            "時代が変わっても変わらないCS・設計・DB・ネットワーク・セキュリティ・AI基礎用語なら '基礎'。"
+            "迷ったら '基礎' にする。"
         ),
     )
 
@@ -135,20 +145,38 @@ def obsidian_term_from_title(inbox_title):
     return term or None
 
 
+def extract_promoted_category(raw_content):
+    """Extract optional category (`基礎` / `導入技術`) from leading promoted-note metadata."""
+    for line in raw_content.splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if STUDY_DATE_LINE.match(stripped):
+            continue
+        matched = CATEGORY_LINE.match(stripped)
+        if matched:
+            return matched.group(1)
+        break
+    return None
+
+
 def split_promoted_note(raw_content):
-    """Separate the injected study date and the H1 term from the note body."""
+    """Separate the injected study date, optional category, and the H1 term from the note body."""
     study_date = None
     body_lines = []
     heading_dropped = False
     for line in raw_content.splitlines():
-        matched = STUDY_DATE_LINE.match(line.strip())
+        stripped = line.strip()
+        matched = STUDY_DATE_LINE.match(stripped)
         if matched and study_date is None and not body_lines:
             study_date = matched.group(1)
+            continue
+        if CATEGORY_LINE.match(stripped) and not body_lines:
             continue
         if not heading_dropped and line.startswith("# ") and not body_lines:
             heading_dropped = True
             continue
-        if not body_lines and not line.strip():
+        if not body_lines and not stripped:
             continue
         body_lines.append(line)
     return study_date, "\n".join(body_lines).strip()
@@ -227,7 +255,7 @@ def parse_markdown_to_notion_blocks(markdown_text):
             
     return blocks
 
-def register_study_log(*, title, summary, study_date_str, initial_title):
+def register_study_log(*, title, summary, study_date_str, initial_title, category=None):
     """メインの学習データベースへ1件登録する。"""
     # 日付のフォールバック (日本時間 JST で取得)
     if not study_date_str or study_date_str == "today":
@@ -246,7 +274,10 @@ def register_study_log(*, title, summary, study_date_str, initial_title):
         },
         "元のページ名": {
             "rich_text": [{"text": {"content": initial_title[:2000]}}]
-        }
+        },
+        "種別": {
+            "select": {"name": normalize_term_category(category)}
+        },
     }
 
     payload = {
@@ -313,6 +344,7 @@ def process_inbox():
         # 2a. Obsidianから昇格したノートは既に目的の形式なので、AIで作り直さない
         promoted_term = obsidian_term_from_title(initial_title)
         if promoted_term:
+            promoted_category = extract_promoted_category(raw_content)
             promoted_date, promoted_body = split_promoted_note(raw_content)
             if is_junk_value(promoted_term) or not promoted_body:
                 print(" -> [Skip] 昇格ノートの形式が不正なため受信箱へ残します。")
@@ -323,6 +355,7 @@ def process_inbox():
                 summary=promoted_body,
                 study_date_str=promoted_date,
                 initial_title=initial_title,
+                category=promoted_category,
             )
             print(" -> 昇格ノートをそのままメインデータベースへ登録しました。")
             archive_inbox_item(page_id)
@@ -382,11 +415,13 @@ def process_inbox():
             print(" -> AIによる構造化抽出が完了しました。")
 
             # 3. メインデータベースへ清書登録
+            study_category = extract_promoted_category(raw_content) or result_json.get("category")
             register_study_log(
                 title=study_title,
                 summary=study_summary,
                 study_date_str=study_date_str,
                 initial_title=initial_title,
+                category=study_category,
             )
             print(" -> メインデータベースへの登録成功！")
             archive_inbox_item(page_id)

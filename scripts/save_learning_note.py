@@ -33,6 +33,9 @@ FALLBACK_TITLE = "学習メモ"
 LIST_MARKER = re.compile(r"^\s*(?:[-*+•・>]|\d+[.)])\s+")
 INLINE_MARKUP = re.compile(r"[*_`#\[\]]+")
 SENTENCE_BREAK = re.compile(r"[。．.!?！？:：、,]")
+ADOPTED_TECH_TAG = re.compile(r"^(?:【導入技術】|\[導入技術\])\s*")
+CATEGORY_META_LINE = re.compile(r"^\s*種別\s*[:：]\s*(基礎|導入技術)\s*$")
+VALID_CATEGORIES = ("基礎", "導入技術")
 
 # クリップボード誤爆で秘密情報がvault→Notion受信箱→LLMへ流れるのを、唯一の流入口である
 # ここで止める。判定は「その文字列でしか成立しない形」だけに絞り、学習ノートの本文
@@ -139,7 +142,40 @@ def safe_stem(title: str) -> str:
     return stem[:60] or "learning_note"
 
 
-def build_note(body: str, created: date, *, structured: bool) -> str:
+def detect_note_category(body: str, explicit_category: str | None = None) -> tuple[str | None, str]:
+    """Extract optional category (`導入技術` / `基礎`) from flag, meta line, or H1 tag."""
+    if explicit_category in VALID_CATEGORIES:
+        return explicit_category, body
+
+    lines = body.splitlines()
+    detected: str | None = None
+    cleaned_lines: list[str] = []
+    seen_content = False
+    for line in lines:
+        stripped = line.strip()
+        if not seen_content and not stripped:
+            continue
+        meta_match = CATEGORY_META_LINE.match(stripped)
+        if not seen_content and meta_match:
+            detected = meta_match.group(1)
+            continue
+        if not seen_content and line.startswith("# "):
+            heading_text = line[2:].strip()
+            if ADOPTED_TECH_TAG.match(heading_text):
+                detected = "導入技術"
+                heading_text = ADOPTED_TECH_TAG.sub("", heading_text).strip()
+                cleaned_lines.append(f"# {heading_text}" if heading_text else line)
+                seen_content = True
+                continue
+        seen_content = True
+        cleaned_lines.append(line)
+    return detected, "\n".join(cleaned_lines).strip()
+
+
+def build_note(
+    body: str, created: date, *, structured: bool, category: str | None = None
+) -> str:
+    category_line = f"category: {category}\n" if category in VALID_CATEGORIES else ""
     return (
         "---\n"
         "type: learning_note\n"
@@ -147,6 +183,7 @@ def build_note(body: str, created: date, *, structured: bool) -> str:
         f"created: {created.isoformat()}\n"
         "source: clipboard\n"
         f"format: {'structured' if structured else 'raw'}\n"
+        f"{category_line}"
         "---\n"
         f"{body.strip()}\n"
     )
@@ -172,7 +209,13 @@ def write_atomic(path: Path, text: str) -> None:
     os.replace(temporary, path)
 
 
-def save_note(text: str, *, vault: Path, today: date | None = None) -> Path:
+def save_note(
+    text: str,
+    *,
+    vault: Path,
+    today: date | None = None,
+    category: str | None = None,
+) -> Path:
     today = today or date.today()
     body = strip_outer_fence(text)
     if not body:
@@ -187,9 +230,15 @@ def save_note(text: str, *, vault: Path, today: date | None = None) -> Path:
     if not learning_root.is_dir():
         raise SaveNoteError(f"Learningフォルダが見つかりません: {learning_root}")
 
-    title, structured = derive_title(body)
+    resolved_category, cleaned_body = detect_note_category(body, explicit_category=category)
+    if not cleaned_body:
+        raise SaveNoteError("クリップボードが空です")
+    title, structured = derive_title(cleaned_body)
     path = unique_path(learning_root, f"{today.isoformat()}_{safe_stem(title)}")
-    write_atomic(path, build_note(body, today, structured=structured))
+    write_atomic(
+        path,
+        build_note(cleaned_body, today, structured=structured, category=resolved_category),
+    )
     return path
 
 
@@ -238,11 +287,17 @@ def main() -> None:
     parser.add_argument("--stdin", action="store_true", help="クリップボードではなく標準入力から読む")
     parser.add_argument("--no-import", action="store_true", help="Notion受信箱への取り込みを行わない")
     parser.add_argument("--no-notify", action="store_true", help="通知を出さない")
+    parser.add_argument(
+        "--category",
+        choices=VALID_CATEGORIES,
+        default=None,
+        help="学習DBの種別（基礎 / 導入技術）。省略時は本文先頭から自動判定",
+    )
     args = parser.parse_args()
 
     try:
         text = sys.stdin.read() if args.stdin else read_clipboard()
-        path = save_note(text, vault=args.vault)
+        path = save_note(text, vault=args.vault, category=args.category)
     except SaveNoteError as exc:
         print(f"保存しませんでした: {exc}", file=sys.stderr)
         if not args.no_notify:

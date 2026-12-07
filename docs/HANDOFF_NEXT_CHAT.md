@@ -1,7 +1,28 @@
 # AI学習ラジオ 次チャット申し送り
 
-最終確認: 2026-10-18
-状態: **現役の運用HANDOFF。Phase 7〜10、Siriフィードバックの受付Worker・D1、3本のショートカットは実装済み。日次配信は継続中。対話設計を共同ホスト化へ改修し、メインニュース1本集中深掘りを重視（PR #47）。**
+最終確認: 2026-12-07
+状態: **3本柱ストック型（週3回：月・水・土）＋台本 `gemini-4-neon` へ刷新し、自動配信のルーティン化を再開（`config/auto_generation.json` `paused: false`）。Notion AI学習DBに `種別`（`基礎` / `導入技術`）を追加済み。**
+
+
+## 2026-12-07 変更: 3本柱ストック型へのリニューアルと週3回ルーティン再開
+
+- **背景**: 11/16からの一時休止と12/5の未視聴エピソード削除（PR #66）を経て、ニュース速報型から「AIチーム統括者視点のストック型番組」へ刷新。12/6に `gemini-4-neon` で試作2本をポッドキャスト配信（PR #67）して聴取確認が完了したため、本実装とルーティン再開を実施。
+- **3本柱・配信スケジュール（週3回：月・水・土 / 単一ストックフォーマット 6〜8分・2,100〜2,600字）**:
+  - **月曜（柱①：`orchestrator` / AI統括ナレッジ）**: `config/orchestrator_curriculum.json`（36テーマ）から未消化テーマを順に選定。任意で公式・信頼ソースから関連実例を最大1件添える（RSS取得不可でもカリキュラム単独で完結）。
+  - **水曜（柱②：`adopted_tech` / 導入技術解説）**: Notion AI学習DBの `種別: 導入技術` を最優先で選出（在庫が空の週は柱①へ自動フォールバック）。既存の `⌥⌘L`（`scripts/save_learning_note.py` → `obsidian_inbox_adapter.py` → `process_inbox.py`）に `種別` 引き継ぎ・自動判定を追加。
+  - **土曜（柱③：`fundamentals` / 普遍基礎の再解釈）**: Notion AI学習DBの `種別: 基礎`（既存68件の未設定レコードを含む）を1本丸ごとの主役として、AIエージェント時代の統括者視点で再解釈。
+- **モデル構成（ハイブリッド・本人承認済み）**:
+  - 台本執筆: **`gemini-4-neon`**（`thinking_level="high"`、`GEMINI_MODEL_NAME` / `DEFAULT_SCRIPT_GEMINI_MODEL`）。
+  - Notion Inbox分類・音声監査（シャドーQA）: **`gemini-3.8-flash`** を維持。
+  - TTS: Edge TTS（Keita / Nanami）を継続。
+- **試作からの改善反映**:
+  - `【表示タイトル】` は人間が読む自然な技術表記（`AI`・`Evals`・`Fail-Open/Fail-Closed` 等）を保ち、カタカナ化ルールは2行目以降のセリフ本文のみに適用するよう明示分離。
+- **スケジュールと安全ガード**:
+  - `config/auto_generation.json`: `paused: false`、`schedule_weekdays: ["monday", "wednesday", "saturday"]`。
+  - `.github/workflows/podcast.yml`: `schedule` を `27 19 * * 0,2,5`（JST 月・水・土 04:27）で再開し、`PODCAST_EPISODE_FORMAT: "stock"`・`GEMINI_MODEL_NAME: "gemini-4-neon"`・手動柱指定用 `inputs.pillar` を追加。
+  - `idempotency.py`: `--enforce-schedule-weekdays` により非配信曜日の自動トリガーを安全にスキップ。
+  - `antigravity_review_notifier.py` / `antigravity_sidecar_runner.py`: 非配信曜日は「配信予定なし」として静かに完了し、誤アラート・不要な再チェックを出さない。
+  - `feedback-worker/wrangler.jsonc`: Primary Cron を `17 19 * * SUN,TUE,FRI`（JST 月・水・土 04:17）へ更新。
 
 
 ## 2026-10-18 変更: 日曜版（Weekly Lab）の冒頭指示の洗練（「復習はお休み」言及の廃止と10分解説前置きの推奨）

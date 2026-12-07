@@ -15,7 +15,7 @@
     "GITHUB_WORKFLOW_FILE": "podcast.yml"
   },
   "triggers": {
-    "crons": ["17 19 * * *"]
+    "crons": ["17 19 * * SUN,TUE,FRI"]
   },
   "d1_databases": [
     {

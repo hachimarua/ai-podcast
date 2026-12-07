@@ -6,31 +6,66 @@ import argparse
 import json
 import os
 import sys
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 JST = ZoneInfo("Asia/Tokyo")
 DEFAULT_PAUSE_CONFIG_PATH = Path("config/auto_generation.json")
+WEEKDAY_NAME_TO_INT = {
+    "monday": 0,
+    "tuesday": 1,
+    "wednesday": 2,
+    "thursday": 3,
+    "friday": 4,
+    "saturday": 5,
+    "sunday": 6,
+}
+
+
+def normalize_schedule_weekdays(raw_weekdays) -> list[str]:
+    """Return validated lowercase weekday names, or an empty list when unrestricted."""
+    if not isinstance(raw_weekdays, list):
+        return []
+    result: list[str] = []
+    for item in raw_weekdays:
+        name = str(item or "").strip().lower()
+        if name in WEEKDAY_NAME_TO_INT and name not in result:
+            result.append(name)
+    return result
+
+
+def is_scheduled_broadcast_date(target_date: str, schedule_weekdays: list[str]) -> bool:
+    """Return whether ``target_date`` (YYYY-MM-DD) falls on an allowed broadcast weekday."""
+    normalized = normalize_schedule_weekdays(schedule_weekdays)
+    if not normalized:
+        return True
+    try:
+        weekday = date.fromisoformat(str(target_date)).weekday()
+    except (TypeError, ValueError):
+        return True
+    return any(WEEKDAY_NAME_TO_INT[name] == weekday for name in normalized)
 
 
 def load_auto_generation_pause_state(
     config_path: Path | str = DEFAULT_PAUSE_CONFIG_PATH,
 ) -> dict:
-    """Return pause configuration; defaults to unpaused when absent or unreadable."""
+    """Return pause and schedule configuration; defaults to unpaused/every-day when absent."""
     path = Path(config_path)
     if not path.is_file():
-        return {"paused": False}
+        return {"paused": False, "schedule_weekdays": []}
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
-        return {"paused": False}
+        return {"paused": False, "schedule_weekdays": []}
     if not isinstance(data, dict):
-        return {"paused": False}
+        return {"paused": False, "schedule_weekdays": []}
     return {
         "paused": bool(data.get("paused", False)),
         "paused_at": data.get("paused_at"),
+        "resumed_at": data.get("resumed_at"),
         "reason": data.get("reason"),
+        "schedule_weekdays": normalize_schedule_weekdays(data.get("schedule_weekdays")),
     }
 
 
@@ -132,6 +167,11 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Optional path to auto-generation pause config JSON",
     )
+    parser.add_argument(
+        "--enforce-schedule-weekdays",
+        action="store_true",
+        help="Skip automatic generation on weekdays outside schedule_weekdays in pause config",
+    )
 
     args = parser.parse_args(argv)
     target_date = args.date or get_jst_today_date()
@@ -146,6 +186,23 @@ def main(argv: list[str] | None = None) -> int:
                     with open(args.github_output, "a", encoding="utf-8") as f:
                         f.write("skip=true\n")
                         f.write("paused=true\n")
+                        f.write(f"target_date={target_date}\n")
+                except OSError as e:
+                    print(f"[Warning] Failed to write to GITHUB_OUTPUT: {e}", file=sys.stderr)
+            return 0
+        schedule_weekdays = pause_state.get("schedule_weekdays") or []
+        if args.enforce_schedule_weekdays and not is_scheduled_broadcast_date(
+            target_date, schedule_weekdays
+        ):
+            print(
+                f"[Schedule Guard] {target_date} is outside scheduled weekdays "
+                f"({', '.join(schedule_weekdays)}). Skipping."
+            )
+            if args.github_output:
+                try:
+                    with open(args.github_output, "a", encoding="utf-8") as f:
+                        f.write("skip=true\n")
+                        f.write("off_schedule=true\n")
                         f.write(f"target_date={target_date}\n")
                 except OSError as e:
                     print(f"[Warning] Failed to write to GITHUB_OUTPUT: {e}", file=sys.stderr)

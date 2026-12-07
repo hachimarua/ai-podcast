@@ -599,7 +599,7 @@ export async function failCronDispatchLock(db, dispatchDate, lockToken, errorMsg
 export default {
   async scheduled(event, env, ctx) {
     console.log(
-      `Cron triggered: ${event.cron || "17 19 * * *"} at ${new Date().toISOString()}`,
+      `Cron triggered: ${event.cron || "17 19 * * SUN,TUE,FRI"} at ${new Date().toISOString()}`,
     );
     const dispatchDate = getJstDateString();
     const lock = await acquireCronDispatchLock(env.AI_RADIO_FEEDBACK_DB, dispatchDate);

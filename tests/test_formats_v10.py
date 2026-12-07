@@ -8,9 +8,9 @@ import episode_formats
 
 
 class FormatsV10ConfigTests(unittest.TestCase):
-    def test_formats_v10_has_explicit_targets_and_hard_duration_caps(self):
+    def test_formats_v11_has_explicit_targets_and_hard_duration_caps(self):
         config = episode_formats.load_episode_formats()
-        self.assertEqual(config.config_version, "formats-v10")
+        self.assertEqual(config.config_version, "formats-v11")
 
         daily = config.formats["daily"].audio_thresholds
         self.assertEqual(

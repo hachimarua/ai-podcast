@@ -81,6 +81,8 @@ def run_checks(workspace: Path) -> None:
         latest = latest_same_day_report(state_path, datetime.now().astimezone())
         if count == 0 and latest and latest.get("verdict") == "休止中":
             print("Daily audit report skipped: auto-generation paused", flush=True)
+        elif count == 0 and latest and latest.get("verdict") == "配信予定なし":
+            print("Daily audit report skipped: off-schedule weekday", flush=True)
         else:
             print(f"Daily audit report check complete: {count} created", flush=True)
     except NotifierError as exc:

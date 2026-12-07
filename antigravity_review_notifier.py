@@ -10,9 +10,11 @@ import subprocess
 import tempfile
 import urllib.error
 import urllib.request
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Callable
+
+from idempotency import is_scheduled_broadcast_date, normalize_schedule_weekdays
 
 
 PENDING_PREFIX = "quality_reports/pending/"
@@ -48,6 +50,7 @@ DEGRADATION_STAGES = {
 FORMAT_NAMES = {
     "daily": "Daily Brief（4〜6分）",
     "lab": "AI実装ラボ / Weekly Lab（5〜10分）",
+    "stock": "AI学習ラジオ・ストック版（6〜8分）",
 }
 FORMAT_FALLBACK_REASONS = {
     "insufficient_weekly_lab_topic": "Weekly Lab（10分版）の要件を満たす公式一次ソースの実践的深掘りテーマが不足していたため、安全にDaily Brief（通常版）へ切り替えた",
@@ -225,7 +228,9 @@ def _load_pause_config_json(raw: str) -> dict | None:
     return {
         "paused": bool(data.get("paused", False)),
         "paused_at": data.get("paused_at"),
+        "resumed_at": data.get("resumed_at"),
         "reason": data.get("reason"),
+        "schedule_weekdays": normalize_schedule_weekdays(data.get("schedule_weekdays")),
     }
 
 
@@ -768,6 +773,21 @@ def notify_daily_report(
                         "verdict": "休止中",
                         "paused": True,
                         "reason": str(pause_state.get("reason") or "")[:200],
+                    }
+                    save_state_atomic(state_path, state)
+                return 0
+            schedule_weekdays = pause_state.get("schedule_weekdays") or []
+            if schedule_weekdays and not is_scheduled_broadcast_date(today, schedule_weekdays):
+                off_key = f"off_schedule:{today}"
+                if off_key not in state["daily_reports"]:
+                    now_iso = datetime.now(timezone.utc).isoformat()
+                    state["daily_reports"][off_key] = {
+                        "report_date": today,
+                        "checked_at": now_iso,
+                        "notified_at": now_iso,
+                        "verdict": "配信予定なし",
+                        "off_schedule": True,
+                        "schedule_weekdays": schedule_weekdays,
                     }
                     save_state_atomic(state_path, state)
                 return 0

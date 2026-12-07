@@ -477,7 +477,7 @@ class PublicDeterministicChecksScriptGenerationTests(unittest.TestCase):
 
 
 class WorkflowScriptProviderGuardTests(unittest.TestCase):
-    def test_pipeline_step_uses_gemini38_for_script_generation(self):
+    def test_pipeline_step_uses_gemini4_neon_for_script_generation(self):
         workflow_path = os.path.join(
             os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
             ".github",
@@ -492,7 +492,8 @@ class WorkflowScriptProviderGuardTests(unittest.TestCase):
         pipeline_step = content[pipeline_step_start : next_step if next_step != -1 else None]
 
         self.assertIn('SCRIPT_PROVIDER: "gemini"', pipeline_step)
-        self.assertIn('GEMINI_MODEL_NAME: "gemini-3.8-flash"', pipeline_step)
+        self.assertIn('GEMINI_MODEL_NAME: "gemini-4-neon"', pipeline_step)
+        self.assertIn('GEMINI_AUDIO_QA_MODEL: "gemini-3.8-flash"', pipeline_step)
 
 
 if __name__ == "__main__":
