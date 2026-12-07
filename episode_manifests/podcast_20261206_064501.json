@@ -12,6 +12,8 @@
       "opening_fallback_added": false,
       "opening_present": true
     },
+    "pillar": "fundamentals",
+    "scheduled_pillar": "fundamentals",
     "script_generation": {
       "calls": [
         {
@@ -34,7 +36,7 @@
   },
   "duration_seconds": 318,
   "editorial_profile_version": "editorial-v1",
-  "episode_format": "lab",
+  "episode_format": "stock",
   "episode_id": "podcast_20261206_064501",
   "gemini_qa_summary": {
     "issues": [],
@@ -43,8 +45,8 @@
   "generated_at": "2026-12-05T21:46:15.992237+00:00",
   "news_urls": [],
   "pipeline_version": "phase8",
-  "primary_topic": "【試作・柱③】Fail-Open/Fail-ClosedとAI時代の失敗設計",
-  "public_topic": "【試作・柱③】Fail-Open/Fail-ClosedとAI時代の失敗設計",
+  "primary_topic": "Fail-Open/Fail-ClosedとAI時代の失敗設計",
+  "public_topic": "Fail-Open/Fail-ClosedとAI時代の失敗設計",
   "publish_status": "published",
   "schema_version": 1,
   "script_minhash": [

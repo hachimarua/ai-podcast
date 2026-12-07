@@ -2,16 +2,16 @@
 <rss xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:content="http://purl.org/rss/1.0/modules/content/" version="2.0">
   <channel>
     <title>朝の5分AI学習ラジオ</title>
-    <description>Notionに蓄積したAI用語の復習と、ホワイトリストソースから収集した最新AIニュースを掛け合わせた、毎朝の自律学習ポッドキャストです。</description>
+    <description>AIチーム統括者ナレッジ・導入技術の解説・普遍基礎の再解釈の3本柱を週3回（月・水・土）届けるストック型AI学習ポッドキャストです。</description>
     <link>https://hachimarua.github.io/ai-podcast</link>
     <language>ja</language>
     <itunes:author>Antigravity Agent</itunes:author>
-    <itunes:summary>Notionに蓄積したAI用語の復習と、ホワイトリストソースから収集した最新AIニュースを掛け合わせた、毎朝の自律学習ポッドキャストです。</itunes:summary>
+    <itunes:summary>AIチーム統括者ナレッジ・導入技術の解説・普遍基礎の再解釈の3本柱を週3回（月・水・土）届けるストック型AI学習ポッドキャストです。</itunes:summary>
     <itunes:category text="Technology"/>
     <itunes:image href="https://hachimarua.github.io/ai-podcast/cover.png"/>
     <item>
-      <title>AI実装ラボ｜【試作・柱①】AI統括者の承認ゲート設計とEvals</title>
-      <description>AI実装ラボ（5〜10分）｜テーマ: 【試作・柱①】AI統括者の承認ゲート設計とEvals</description>
+      <title>AI統括ナレッジ｜AI統括者の承認ゲート設計とEvals</title>
+      <description>AI統括ナレッジ（6〜8分）｜テーマ: AI統括者の承認ゲート設計とEvals</description>
       <pubDate>Sun, 06 Dec 2026 06:45:02 +0900</pubDate>
       <enclosure url="https://hachimarua.github.io/ai-podcast/episodes/podcast_20261206_064502.mp3" length="2576877" type="audio/mpeg"/>
       <guid isPermaLink="false">podcast_20261206_064502.mp3</guid>
@@ -19,8 +19,8 @@
       <itunes:duration>05:54</itunes:duration>
     </item>
     <item>
-      <title>AI実装ラボ｜【試作・柱③】Fail-Open/Fail-ClosedとAI時代の失敗設計</title>
-      <description>AI実装ラボ（5〜10分）｜テーマ: 【試作・柱③】Fail-Open/Fail-ClosedとAI時代の失敗設計</description>
+      <title>普遍基礎の再解釈｜Fail-Open/Fail-ClosedとAI時代の失敗設計</title>
+      <description>普遍基礎の再解釈（6〜8分）｜テーマ: Fail-Open/Fail-ClosedとAI時代の失敗設計</description>
       <pubDate>Sun, 06 Dec 2026 06:45:01 +0900</pubDate>
       <enclosure url="https://hachimarua.github.io/ai-podcast/episodes/podcast_20261206_064501.mp3" length="2296557" type="audio/mpeg"/>
       <guid isPermaLink="false">podcast_20261206_064501.mp3</guid>
