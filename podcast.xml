@@ -10,13 +10,22 @@
     <itunes:category text="Technology"/>
     <itunes:image href="https://hachimarua.github.io/ai-podcast/cover.png"/>
     <item>
+      <title>AI統括ナレッジ｜AIエージェントに渡す仕様書の最小単位：目的・境界・完了条件</title>
+      <description>AI統括ナレッジ（6〜8分）｜テーマ: AIエージェントに渡す仕様書の最小単位：目的・境界・完了条件</description>
+      <pubDate>Wed, 09 Dec 2026 04:17:47 +0900</pubDate>
+      <enclosure url="https://hachimarua.github.io/ai-podcast/episodes/podcast_20261209_041747.mp3" length="2891636" type="audio/mpeg"/>
+      <guid isPermaLink="false">podcast_20261209_041747.mp3</guid>
+      <itunes:author>Antigravity Agent</itunes:author>
+      <itunes:duration>06:27</itunes:duration>
+    </item>
+    <item>
       <title>AI統括ナレッジ｜AI統括者の承認ゲート設計とEvals</title>
       <description>AI統括ナレッジ（6〜8分）｜テーマ: AI統括者の承認ゲート設計とEvals</description>
       <pubDate>Sun, 06 Dec 2026 06:45:02 +0900</pubDate>
       <enclosure url="https://hachimarua.github.io/ai-podcast/episodes/podcast_20261206_064502.mp3" length="2576877" type="audio/mpeg"/>
       <guid isPermaLink="false">podcast_20261206_064502.mp3</guid>
       <itunes:author>Antigravity Agent</itunes:author>
-      <itunes:duration>05:54</itunes:duration>
+      <itunes:duration>05:53</itunes:duration>
     </item>
     <item>
       <title>普遍基礎の再解釈｜Fail-Open/Fail-ClosedとAI時代の失敗設計</title>
@@ -25,7 +34,7 @@
       <enclosure url="https://hachimarua.github.io/ai-podcast/episodes/podcast_20261206_064501.mp3" length="2296557" type="audio/mpeg"/>
       <guid isPermaLink="false">podcast_20261206_064501.mp3</guid>
       <itunes:author>Antigravity Agent</itunes:author>
-      <itunes:duration>05:18</itunes:duration>
+      <itunes:duration>05:17</itunes:duration>
     </item>
     <item>
       <title>Daily Brief｜エヌビディアとElith、日本の金融特化ペルソナ合成データを公開</title>
