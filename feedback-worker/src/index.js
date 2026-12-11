@@ -958,7 +958,14 @@ export default {
       return json({ ok: true, service: "ai-radio-feedback" });
     }
 
-    if (!isAuthorized(request, env.FEEDBACK_TOKEN)) {
+    const isLearningNotesPath =
+      url.pathname === "/v1/learning-notes" ||
+      url.pathname === "/v1/learning-notes/shortcut";
+    const authorized = isLearningNotesPath
+      ? isAuthorized(request, env.LEARNING_NOTES_TOKEN) ||
+        isAuthorized(request, env.FEEDBACK_TOKEN)
+      : isAuthorized(request, env.FEEDBACK_TOKEN);
+    if (!authorized) {
       return json({ ok: false, error: "unauthorized" }, 401);
     }
 

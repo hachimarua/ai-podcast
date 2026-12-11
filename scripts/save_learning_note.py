@@ -27,7 +27,10 @@ from datetime import date
 from pathlib import Path
 
 DEFAULT_CLOUD_API_URL = "https://ai-radio-feedback.hachiotsssg.workers.dev/v1/learning-notes"
-KEYCHAIN_SERVICE = "ai-radio-feedback.FEEDBACK_TOKEN"
+KEYCHAIN_SERVICES = (
+    "ai-radio-feedback.LEARNING_NOTES_TOKEN",
+    "ai-radio-feedback.FEEDBACK_TOKEN",
+)
 KEYCHAIN_ACCOUNT = "ai-radio-feedback"
 
 DEFAULT_VAULT = Path.home() / "Documents" / "Obsidian" / "MainVault"
@@ -250,20 +253,28 @@ def save_note(
 
 
 def read_cloud_api_token() -> str:
-    env_token = (os.getenv("LEARNING_NOTES_API_TOKEN") or os.getenv("FEEDBACK_TOKEN") or "").strip()
+    env_token = (
+        os.getenv("LEARNING_NOTES_API_TOKEN")
+        or os.getenv("LEARNING_NOTES_TOKEN")
+        or os.getenv("FEEDBACK_TOKEN")
+        or ""
+    ).strip()
     if env_token:
         return env_token
     if sys.platform != "darwin":
         return ""
-    result = subprocess.run(
-        ["/usr/bin/security", "find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", KEYCHAIN_ACCOUNT, "-w"],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        timeout=10,
-        check=False,
-    )
-    return result.stdout.strip() if result.returncode == 0 else ""
+    for service in KEYCHAIN_SERVICES:
+        result = subprocess.run(
+            ["/usr/bin/security", "find-generic-password", "-s", service, "-a", KEYCHAIN_ACCOUNT, "-w"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        if result.returncode == 0 and result.stdout.strip():
+            return result.stdout.strip()
+    return ""
 
 
 def push_note_to_cloud(
