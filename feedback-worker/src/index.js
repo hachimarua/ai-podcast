@@ -5,6 +5,25 @@ const REACTION_MESSAGES = {
   tried: "試したで記録しました",
 };
 const MAX_BODY_BYTES = 4096;
+const MAX_LEARNING_NOTE_BODY_BYTES = 32768;
+const MAX_LEARNING_NOTE_CHARS = 20000;
+const LEARNING_REPO_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const VALID_LEARNING_CATEGORIES = new Set(["基礎", "導入技術"]);
+const LEARNING_SECRET_PATTERNS = [
+  ["anthropic_api_key", /\bsk-ant-[A-Za-z0-9_-]{24,}/],
+  ["openai_api_key", /\bsk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{24,}/],
+  ["google_api_key", /\bAIza[A-Za-z0-9_-]{30,}/],
+  ["notion_token", /\b(?:ntn_|secret_)[A-Za-z0-9]{36,}/],
+  ["github_token", /\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{50,})/],
+  ["slack_token", /\bxox[baprs]-[A-Za-z0-9-]{20,}/],
+  ["aws_access_key", /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/],
+  ["private_key", /-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----/],
+];
+const LEARNING_ENV_SECRET_PATTERN =
+  /^[ \t]*(?:export[ \t]+)?[A-Z0-9_]*(?:API_?KEY|ACCESS_?TOKEN|AUTH_?TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIALS?)[A-Z0-9_]*[ \t]*[=:][ \t]*["']?([A-Za-z0-9_.-]{24,})["']?[ \t]*$/gim;
+const LEARNING_ENV_PLACEHOLDER =
+  /your|placeholder|example|sample|dummy|changeme|xxxx|_here\b|\.\.\./i;
+const LEARNING_ENV_CONSTANT = /^[A-Z0-9_]+$/;
 const MAX_CLOCK_SKEW_MS = 24 * 60 * 60 * 1000;
 
 function json(body, status = 200) {
@@ -122,14 +141,321 @@ async function resolveEpisode(db, reaction, feedUrl) {
   };
 }
 
-async function readJsonBody(request) {
+async function readJsonBody(request, maxBytes = MAX_BODY_BYTES) {
   const contentLength = Number(request.headers.get("content-length") || 0);
-  if (contentLength > MAX_BODY_BYTES) throw new Error("body_too_large");
+  if (contentLength > maxBytes) throw new Error("body_too_large");
   const text = await request.text();
-  if (new TextEncoder().encode(text).byteLength > MAX_BODY_BYTES) {
+  if (new TextEncoder().encode(text).byteLength > maxBytes) {
     throw new Error("body_too_large");
   }
   return JSON.parse(text);
+}
+
+async function readTextBody(request, maxBytes = MAX_LEARNING_NOTE_BODY_BYTES) {
+  const contentLength = Number(request.headers.get("content-length") || 0);
+  if (contentLength > maxBytes) throw new Error("body_too_large");
+  const text = await request.text();
+  if (new TextEncoder().encode(text).byteLength > maxBytes) {
+    throw new Error("body_too_large");
+  }
+  return text;
+}
+
+export function detectLearningNoteSecret(text) {
+  if (typeof text !== "string" || !text) return null;
+  for (const [label, pattern] of LEARNING_SECRET_PATTERNS) {
+    if (pattern.test(text)) return label;
+  }
+  LEARNING_ENV_SECRET_PATTERN.lastIndex = 0;
+  let match;
+  while ((match = LEARNING_ENV_SECRET_PATTERN.exec(text)) !== null) {
+    const value = match[1];
+    if (LEARNING_ENV_PLACEHOLDER.test(value) || LEARNING_ENV_CONSTANT.test(value)) {
+      continue;
+    }
+    return "env_secret";
+  }
+  return null;
+}
+
+function stripOuterFence(text) {
+  const lines = String(text || "").trim().split(/\r?\n/);
+  if (
+    lines.length >= 2 &&
+    /^```[\w-]*$/.test(lines[0].trim()) &&
+    lines[lines.length - 1].trim() === "```"
+  ) {
+    return lines.slice(1, -1).join("\n").trim();
+  }
+  return String(text || "").trim();
+}
+
+function extractCategoryAndCleanBody(body, explicitCategory) {
+  let detected = VALID_LEARNING_CATEGORIES.has(explicitCategory)
+    ? explicitCategory
+    : null;
+  const lines = body.split(/\r?\n/);
+  const cleaned = [];
+  let seenContent = false;
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!seenContent && !trimmed) continue;
+    const metaMatch = trimmed.match(/^種別\s*[:：]\s*(基礎|導入技術)$/);
+    if (!seenContent && metaMatch) {
+      if (!detected) detected = metaMatch[1];
+      continue;
+    }
+    if (!seenContent && line.startsWith("# ")) {
+      const heading = line.slice(2).trim();
+      const tagMatch = heading.match(/^(?:【導入技術】|\[導入技術\])\s*(.*)$/);
+      if (tagMatch) {
+        if (!detected) detected = "導入技術";
+        cleaned.push(tagMatch[1] ? `# ${tagMatch[1].trim()}` : line);
+        seenContent = true;
+        continue;
+      }
+    }
+    seenContent = true;
+    cleaned.push(line);
+  }
+  return {
+    category: detected || "基礎",
+    body: cleaned.join("\n").trim(),
+  };
+}
+
+function deriveLearningTitle(body, explicitTitle) {
+  const given = typeof explicitTitle === "string" ? explicitTitle.trim() : "";
+  if (given) return given.slice(0, 120);
+  for (const line of body.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    if (trimmed.startsWith("# ") && trimmed.slice(2).trim()) {
+      return trimmed.slice(2).trim().slice(0, 120);
+    }
+    const plainLine = trimmed
+      .replace(/^\s*(?:[-*+•・>]|\d+[.)])\s+/, "")
+      .replace(/[*_`#[\]]+/g, "")
+      .trim();
+    if (plainLine) return plainLine.slice(0, 40);
+  }
+  return "学習メモ";
+}
+
+function safeSlug(title) {
+  const cleaned = String(title || "")
+    .replace(/[\\/:*?"<>|\x00-\x1f\s]+/g, "_")
+    .replace(/^[._-]+|[._-]+$/g, "")
+    .slice(0, 50);
+  return cleaned || "note";
+}
+
+function encodeBase64Utf8(text) {
+  const bytes = new TextEncoder().encode(text);
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+export function validateLearningNotePayload(payload, now = new Date()) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return { ok: false, error: "invalid_json" };
+  }
+  const rawContent =
+    typeof payload.content === "string"
+      ? payload.content
+      : typeof payload.body === "string"
+        ? payload.body
+        : typeof payload.text === "string"
+          ? payload.text
+          : "";
+  const unwrapped = stripOuterFence(rawContent);
+  if (!unwrapped) {
+    return { ok: false, error: "empty_content" };
+  }
+  if (unwrapped.length > MAX_LEARNING_NOTE_CHARS) {
+    return { ok: false, error: "content_too_long" };
+  }
+
+  const explicitCategory =
+    typeof payload.category === "string" ? payload.category.trim() : null;
+  if (explicitCategory && !VALID_LEARNING_CATEGORIES.has(explicitCategory)) {
+    return { ok: false, error: "invalid_category" };
+  }
+  const { category, body } = extractCategoryAndCleanBody(unwrapped, explicitCategory);
+  if (!body) {
+    return { ok: false, error: "empty_content" };
+  }
+  const title = deriveLearningTitle(body, payload.title);
+
+  if (detectLearningNoteSecret(`${title}\n${body}`)) {
+    return { ok: false, error: "secret_detected" };
+  }
+
+  const rawDate =
+    typeof payload.learned_at === "string" ? payload.learned_at.trim() : "";
+  if (rawDate && !/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+    return { ok: false, error: "invalid_learned_at" };
+  }
+  const learnedAt = rawDate || getJstDateString(now);
+
+  const allowedSources = new Set([
+    "cloud_worker",
+    "apple_shortcuts",
+    "mac_clipboard",
+    "cloud_ai",
+    "api",
+  ]);
+  const source =
+    typeof payload.source === "string" && allowedSources.has(payload.source)
+      ? payload.source
+      : "cloud_worker";
+
+  return {
+    ok: true,
+    title,
+    category,
+    body,
+    learnedAt,
+    source,
+  };
+}
+
+export function buildLearningNoteMarkdown(validated, id) {
+  return [
+    "---",
+    `id: ${JSON.stringify(id)}`,
+    `title: ${JSON.stringify(validated.title)}`,
+    `category: ${JSON.stringify(validated.category)}`,
+    "ai_radio: true",
+    `learned_at: ${JSON.stringify(validated.learnedAt)}`,
+    "initial_review_count: 0",
+    'initial_last_reviewed: ""',
+    `source: ${JSON.stringify(validated.source)}`,
+    "---",
+    "",
+    validated.body,
+    "",
+  ].join("\n");
+}
+
+export function buildLearningNotePath(validated, id, notesDir = "notes") {
+  const shortId = String(id).replace(/[^A-Za-z0-9]/g, "").slice(0, 8) || "note0000";
+  const prefix = String(notesDir || "notes").replace(/^\/+|\/+$/g, "") || "notes";
+  return `${prefix}/${validated.learnedAt}_${safeSlug(validated.title)}_${shortId}.md`;
+}
+
+export async function createCloudLearningNote(request, env, options = {}) {
+  const repo = String(env.LEARNING_SOURCE_REPO || "").trim();
+  const token = String(env.LEARNING_SOURCE_TOKEN || "").trim();
+  const branch = String(env.LEARNING_SOURCE_BRANCH || "main").trim() || "main";
+  const notesDir = String(env.LEARNING_SOURCE_PATH || "notes").trim() || "notes";
+
+  if (!repo || !token || !LEARNING_REPO_PATTERN.test(repo)) {
+    return json({ ok: false, error: "learning_store_unconfigured" }, 503);
+  }
+
+  let payload;
+  try {
+    const contentType = (request.headers.get("content-type") || "").toLowerCase();
+    if (options.allowPlainText && !contentType.includes("application/json")) {
+      const rawText = await readTextBody(request, MAX_LEARNING_NOTE_BODY_BYTES);
+      payload = { content: rawText, source: "apple_shortcuts" };
+    } else {
+      payload = await readJsonBody(request, MAX_LEARNING_NOTE_BODY_BYTES);
+    }
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "invalid_json";
+    return json(
+      { ok: false, error: code === "body_too_large" ? code : "invalid_json" },
+      code === "body_too_large" ? 413 : 400,
+    );
+  }
+
+  const validated = validateLearningNotePayload(payload, options.now || new Date());
+  if (!validated.ok) {
+    return json(
+      {
+        ok: false,
+        error: validated.error,
+        message:
+          validated.error === "secret_detected"
+            ? "秘密情報らしき文字列が含まれているため登録しませんでした"
+            : "学習ノートの内容を確認してください",
+      },
+      400,
+    );
+  }
+
+  const id = options.id || crypto.randomUUID();
+  const notePath = buildLearningNotePath(validated, id, notesDir);
+  const markdown = buildLearningNoteMarkdown(validated, id);
+  const encodedPath = notePath
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
+  const url = `https://api.github.com/repos/${repo}/contents/${encodedPath}`;
+  const fetchImpl = options.fetch || fetch;
+
+  try {
+    const response = await fetchImpl(url, {
+      method: "PUT",
+      headers: {
+        accept: "application/vnd.github+json",
+        authorization: `Bearer ${token}`,
+        "content-type": "application/json",
+        "user-agent": "ai-radio-feedback-worker",
+        "x-github-api-version": "2022-11-28",
+      },
+      body: JSON.stringify({
+        message: `feat: add learning note (${validated.category})`,
+        content: encodeBase64Utf8(markdown),
+        branch,
+      }),
+    });
+
+    if (!response.ok) {
+      console.error(
+        `ai_radio_learning_note_failed event=ai_radio_learning_note_failed stage=github_put status=${response.status}`,
+      );
+      return json(
+        {
+          ok: false,
+          error: "learning_store_write_failed",
+          message: "学習ストアへの保存に失敗しました",
+        },
+        502,
+      );
+    }
+  } catch {
+    console.error(
+      "ai_radio_learning_note_failed event=ai_radio_learning_note_failed stage=github_put error_code=network_error",
+    );
+    return json(
+      {
+        ok: false,
+        error: "learning_store_network_error",
+        message: "学習ストアへの接続に失敗しました",
+      },
+      502,
+    );
+  }
+
+  return json(
+    {
+      ok: true,
+      id,
+      title: validated.title,
+      category: validated.category,
+      learned_at: validated.learnedAt,
+      path: notePath,
+      message: `学習ノートを登録しました: ${validated.title}（${validated.category}）`,
+    },
+    201,
+  );
 }
 
 async function createReaction(request, env, options = {}) {
@@ -659,6 +985,15 @@ export default {
       }
       if (request.method === "GET" && url.pathname === "/v1/voice-feedback/recent") {
         return await listRecentVoiceFeedbacks(request, env);
+      }
+      if (request.method === "POST" && url.pathname === "/v1/learning-notes") {
+        return await createCloudLearningNote(request, env);
+      }
+      if (request.method === "POST" && url.pathname === "/v1/learning-notes/shortcut") {
+        const response = await createCloudLearningNote(request, env, {
+          allowPlainText: true,
+        });
+        return await shortcutResponse(response);
       }
       return json({ ok: false, error: "not_found" }, 404);
     } catch {

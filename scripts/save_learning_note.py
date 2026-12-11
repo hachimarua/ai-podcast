@@ -15,13 +15,20 @@ is worth keeping happens downstream, where the whole text is available.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import subprocess
 import sys
 import tempfile
+import urllib.error
+import urllib.request
 from datetime import date
 from pathlib import Path
+
+DEFAULT_CLOUD_API_URL = "https://ai-radio-feedback.hachiotsssg.workers.dev/v1/learning-notes"
+KEYCHAIN_SERVICE = "ai-radio-feedback.FEEDBACK_TOKEN"
+KEYCHAIN_ACCOUNT = "ai-radio-feedback"
 
 DEFAULT_VAULT = Path.home() / "Documents" / "Obsidian" / "MainVault"
 LEARNING_RELATIVE_PATH = Path("20_Dev_開発") / "Learning"
@@ -242,6 +249,62 @@ def save_note(
     return path
 
 
+def read_cloud_api_token() -> str:
+    env_token = (os.getenv("LEARNING_NOTES_API_TOKEN") or os.getenv("FEEDBACK_TOKEN") or "").strip()
+    if env_token:
+        return env_token
+    if sys.platform != "darwin":
+        return ""
+    result = subprocess.run(
+        ["/usr/bin/security", "find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", KEYCHAIN_ACCOUNT, "-w"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    return result.stdout.strip() if result.returncode == 0 else ""
+
+
+def push_note_to_cloud(
+    text: str,
+    *,
+    category: str | None = None,
+    learned_at: date | None = None,
+    api_url: str | None = None,
+    token: str | None = None,
+) -> dict:
+    resolved_url = (api_url or os.getenv("LEARNING_NOTES_API_URL") or DEFAULT_CLOUD_API_URL).strip()
+    resolved_token = (token if token is not None else read_cloud_api_token()).strip()
+    if not resolved_token:
+        raise SaveNoteError("クラウド学習APIのトークンが未設定です")
+    payload: dict[str, object] = {
+        "content": text,
+        "source": "mac_clipboard",
+    }
+    if category in VALID_CATEGORIES:
+        payload["category"] = category
+    if learned_at is not None:
+        payload["learned_at"] = learned_at.isoformat()
+    req = urllib.request.Request(
+        resolved_url,
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {resolved_token}",
+            "Content-Type": "application/json; charset=utf-8",
+            "User-Agent": "ai-podcast-mac-clipboard",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raise SaveNoteError(f"クラウド学習ストア送信が失敗しました (HTTP {exc.code})") from exc
+    except (urllib.error.URLError, OSError, json.JSONDecodeError) as exc:
+        raise SaveNoteError(f"クラウド学習ストアへ接続できませんでした ({type(exc).__name__})") from exc
+
+
 def run_import(workspace: Path) -> str:
     python = workspace / "venv" / "bin" / "python"
     script = workspace / "obsidian_inbox_adapter.py"
@@ -255,7 +318,7 @@ def run_import(workspace: Path) -> str:
         check=False,
     )
     if result.returncode != 0:
-        raise SaveNoteError(f"Notion取り込みが失敗しました (exit {result.returncode})")
+        raise SaveNoteError(f"取り込みが失敗しました (exit {result.returncode})")
     return result.stdout.strip()
 
 
@@ -308,12 +371,16 @@ def main() -> None:
     message = path.stem
     if not args.no_import:
         try:
-            summary = run_import(args.workspace)
-            print(summary or "Notion取り込み完了")
-            message = f"{path.stem} / Notion受信箱へ送信"
+            cloud_result = push_note_to_cloud(
+                text,
+                category=args.category,
+                learned_at=date.today(),
+            )
+            print(f"imported=1 cloud_path={cloud_result.get('path', '')}")
+            message = f"{path.stem} / クラウド学習ストアへ登録"
         except SaveNoteError as exc:
-            print(f"取り込みは次回へ延期します: {exc}", file=sys.stderr)
-            message = f"{path.stem} / 取り込みは次回へ延期"
+            print(f"クラウド送信は次回へ延期します: {exc}", file=sys.stderr)
+            message = f"{path.stem} / クラウド送信は次回へ延期"
     if not args.no_notify:
         notify(message, "学習ノートを保存")
 
