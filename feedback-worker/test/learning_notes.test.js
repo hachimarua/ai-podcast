@@ -64,6 +64,39 @@ test("POST /v1/learning-notes requires authorization", async () => {
   assert.equal(res.status, 401);
 });
 
+test("dedicated LEARNING_NOTES_TOKEN authorizes learning-notes only and not reactions", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () =>
+    new Response(JSON.stringify({ content: { sha: "abc" } }), { status: 201 });
+  try {
+    const env = {
+      FEEDBACK_TOKEN: "feedback-only-token",
+      LEARNING_NOTES_TOKEN: "learning-only-token",
+      LEARNING_SOURCE_REPO: "example-owner/example-notes",
+      LEARNING_SOURCE_TOKEN: "ghp_test_token",
+    };
+    const noteReq = new Request("https://example.test/v1/learning-notes", {
+      method: "POST",
+      headers: {
+        authorization: "Bearer learning-only-token",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ content: "# 専用トークン\n本文" }),
+    });
+    const noteRes = await worker.fetch(noteReq, env);
+    assert.equal(noteRes.status, 201);
+
+    const reactionReq = new Request("https://example.test/v1/reactions/new", {
+      method: "POST",
+      headers: { authorization: "Bearer learning-only-token" },
+    });
+    const reactionRes = await worker.fetch(reactionReq, env);
+    assert.equal(reactionRes.status, 401);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("createCloudLearningNote writes UTF-8 base64 markdown to GitHub Contents API", async () => {
   let capturedUrl = "";
   let capturedInit = null;

@@ -12,8 +12,8 @@ Apple WatchのSiriから起動する3本のショートカット向けに、`new
 - `GET /v1/reactions/recent?limit=20`: Bearer認証必須の確認用読み取り
 - `POST /v1/voice-feedback`: Bearer認証必須。凪ネイティブ音声等からの自由発話feedbackを受け付け（`raw_utterance`, `request_id`, 任意で `episode_id`, `difficulty_signal` 等）
 - `GET /v1/voice-feedback/recent?limit=20`: Bearer認証必須のfeedback確認用読み取り
-- `POST /v1/learning-notes`: Bearer認証必須。学習ノート（JSON: `content`, 任意で `title` / `category` / `learned_at` / `source`）を秘密情報チェック後に非公開学習ストアリポジトリの `notes/*.md` へ直接コミット
-- `POST /v1/learning-notes/shortcut`: Appleショートカット専用。Bearer認証必須。plain text または JSON 本文を受け付け、確認文を plain text で返す（要 Worker Secret: `LEARNING_SOURCE_REPO`、`LEARNING_SOURCE_TOKEN`）
+- `POST /v1/learning-notes`: Bearer認証必須（`LEARNING_NOTES_TOKEN` または `FEEDBACK_TOKEN`）。学習ノート（JSON: `content`, 任意で `title` / `category` / `learned_at` / `source`）を秘密情報チェック後に非公開学習ストアリポジトリの `notes/*.md` へ直接コミット
+- `POST /v1/learning-notes/shortcut`: Appleショートカット専用。Bearer認証必須（`LEARNING_NOTES_TOKEN` または `FEEDBACK_TOKEN`）。plain text または JSON 本文を受け付け、確認文を plain text で返す（要 Worker Secret: `LEARNING_SOURCE_REPO`、`LEARNING_SOURCE_TOKEN`）
 
 送信例:
 
