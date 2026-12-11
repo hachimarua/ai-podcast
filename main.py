@@ -4,7 +4,13 @@ import asyncio
 from datetime import datetime
 from mutagen.mp3 import MP3
 from dotenv import load_dotenv
-from notion_helper import select_terms_for_review, update_term_review_status, is_notion_configured
+from api_client import ExternalServiceError
+from notion_helper import (
+    NotionConfigurationError,
+    is_notion_configured,
+    select_terms_for_review,
+    update_term_review_status,
+)
 from news_collector import (
     LabSourceError,
     article_fetch_summary,
@@ -166,6 +172,17 @@ async def async_main():
     format_fallback_reason = None
     # 配信を止めずに品質を一段落として通したときの記録。日次監査で「注意」として報告される。
     degradations: list[dict] = []
+    if os.getenv("NOTION_INBOX_OUTCOME", "").strip().lower() == "failure":
+        print(
+            "[Warning] Notion受信箱ステップが失敗しましたが、既存ストックを使って配信を継続します。"
+        )
+        degradations.append(
+            {
+                "stage": "notion_inbox",
+                "reason": "notion_inbox_failed",
+                "action": "continued_without_inbox",
+            }
+        )
     print(
         f"番組形式: {format_spec.display_name} ({format_spec.duration_label}) "
         f"/ config={formats_config.config_version}"
@@ -208,28 +225,40 @@ async def async_main():
         print(f"\n[Step 1] 3本柱ストック番組の選定を開始します（予定柱: {PILLAR_LABELS[pillar]}）...")
         all_published_manifests = load_all_published_manifests(manifests_dir)
 
-        if pillar == "adopted_tech":
-            selected_terms = select_terms_for_review(
-                format_spec.max_review_terms,
-                recent_manifests=history_manifests,
-                preferred_term_keys=(existing_today or {}).get("selected_term_keys"),
-                category="導入技術",
-            )
-            if not selected_terms:
-                pillar_fallback_reason = "no_adopted_tech_stock"
+        if pillar in ("adopted_tech", "fundamentals"):
+            requested_category = "導入技術" if pillar == "adopted_tech" else "基礎"
+            try:
+                selected_terms = select_terms_for_review(
+                    format_spec.max_review_terms,
+                    recent_manifests=history_manifests,
+                    preferred_term_keys=(existing_today or {}).get("selected_term_keys"),
+                    category=requested_category,
+                )
+            except (ExternalServiceError, NotionConfigurationError) as exc:
+                selected_terms = []
+                pillar_fallback_reason = "learning_source_unavailable"
                 pillar = "orchestrator"
-                print("[Pillar Fallback] Notionに未消化の「導入技術」在庫がないため、柱①（AI統括ナレッジ）へ切り替えます。")
-        elif pillar == "fundamentals":
-            selected_terms = select_terms_for_review(
-                format_spec.max_review_terms,
-                recent_manifests=history_manifests,
-                preferred_term_keys=(existing_today or {}).get("selected_term_keys"),
-                category="基礎",
-            )
-            if not selected_terms:
-                pillar_fallback_reason = "no_fundamentals_stock"
-                pillar = "orchestrator"
-                print("[Pillar Fallback] Notionに選出可能な「基礎」項目がないため、柱①（AI統括ナレッジ）へ切り替えます。")
+                degradations.append(
+                    {
+                        "stage": "learning_source",
+                        "reason": "learning_source_unavailable",
+                        "action": "fallback_to_orchestrator",
+                    }
+                )
+                print(
+                    f"[Pillar Fallback] 学習ストアの取得に失敗したため柱①（AI統括ナレッジ）へ切り替えます ({type(exc).__name__})。"
+                )
+            else:
+                if not selected_terms:
+                    pillar_fallback_reason = (
+                        "no_adopted_tech_stock"
+                        if pillar == "adopted_tech"
+                        else "no_fundamentals_stock"
+                    )
+                    pillar = "orchestrator"
+                    print(
+                        f"[Pillar Fallback] 選出可能な「{requested_category}」項目がないため、柱①（AI統括ナレッジ）へ切り替えます。"
+                    )
 
         if pillar == "orchestrator":
             curriculum = load_orchestrator_curriculum()

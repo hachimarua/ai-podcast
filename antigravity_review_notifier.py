@@ -38,14 +38,20 @@ DEGRADATION_REASONS = {
     "retry_still_formulaic": "再生成しても定型的な返答冒頭が解消しなかった",
     "retry_too_similar": "再生成した台本が直近エピソードと似すぎていた",
     "retry_length_rejected": "再生成した台本が規定文字数から外れた",
+    "notion_inbox_failed": "Notion受信箱の読み込みまたは分類処理でエラーが発生した",
+    "learning_source_unavailable": "外部の学習ストアに接続できずテーマを取得できなかった",
 }
 DEGRADATION_ACTIONS = {
     "published_initial_script": "初回台本のまま配信を優先した",
     "published_style_retry_script": "再生成した台本のまま配信を優先した",
+    "continued_without_inbox": "受信箱の取り込みを飛ばし、既存ストックで配信を継続した",
+    "fallback_to_orchestrator": "柱①（AI統括ナレッジ）へ自動切替して配信を継続した",
 }
 DEGRADATION_STAGES = {
     "dialogue_style_gate": "対話スタイルゲート（定型的な返答冒頭の検査）",
     "script_length_gate": "台本文字数ゲート（規定の文字数範囲の検査）",
+    "notion_inbox": "Notion受信箱の取り込み",
+    "learning_source": "学習ストアからのテーマ取得",
 }
 FORMAT_NAMES = {
     "daily": "Daily Brief（4〜6分）",

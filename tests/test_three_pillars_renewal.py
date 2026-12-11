@@ -13,6 +13,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import antigravity_review_notifier
 import antigravity_sidecar_runner
+import api_client
 import episode_formats
 import episode_history
 import gemini_models
@@ -310,13 +311,24 @@ class ScheduleAndNotifierWeeklyTests(unittest.TestCase):
         self.assertIn('GEMINI_MODEL_NAME: "gemini-4-neon"', workflow)
         self.assertIn('GEMINI_AUDIO_QA_MODEL: "gemini-3.8-flash"', workflow)
         self.assertIn("--enforce-schedule-weekdays", workflow)
+        self.assertIn("id: process_inbox", workflow)
+        self.assertIn("continue-on-error: true", workflow)
+        self.assertIn("NOTION_INBOX_OUTCOME: ${{ steps.process_inbox.outcome }}", workflow)
         self.assertEqual(gemini_models.DEFAULT_SCRIPT_GEMINI_MODEL, "gemini-4-neon")
         self.assertEqual(gemini_models.DEFAULT_GEMINI_MODEL, "gemini-3.8-flash")
         self.assertFalse(gemini_models.uses_legacy_sampling_parameters("gemini-4-neon"))
 
 
 class StockPipelineIntegrationTests(unittest.TestCase):
-    def _run_stock_pipeline(self, *, fixed_dt: datetime, notion_terms: list[dict], rss_raises: bool = False):
+    def _run_stock_pipeline(
+        self,
+        *,
+        fixed_dt: datetime,
+        notion_terms: list[dict],
+        rss_raises: bool = False,
+        select_terms_raises: Exception | None = None,
+        extra_env: dict[str, str] | None = None,
+    ):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             manifests_dir = root / "episode_manifests"
@@ -368,15 +380,22 @@ class StockPipelineIntegrationTests(unittest.TestCase):
                 "PODCAST_EPISODE_FORMAT": "stock",
                 "PODCAST_PILLAR": "auto",
                 "GEMINI_MODEL_NAME": "",
+                "NOTION_INBOX_OUTCOME": "success",
             }
+            if extra_env:
+                env_patch.update(extra_env)
+            if select_terms_raises is not None:
+                terms_side_effect = select_terms_raises
+            else:
+                terms_side_effect = lambda count, **kw: [
+                    t for t in notion_terms
+                    if kw.get("category") is None or notion_helper.normalize_term_category(t.get("category")) == notion_helper.normalize_term_category(kw.get("category"))
+                ][:count]
             with (
                 patch.dict(os.environ, env_patch, clear=False),
                 patch.object(pipeline_main, "__file__", str(root / "main.py")),
                 patch.object(pipeline_main, "datetime", FixedDateTime),
-                patch.object(pipeline_main, "select_terms_for_review", side_effect=lambda count, **kw: [
-                    t for t in notion_terms
-                    if kw.get("category") is None or notion_helper.normalize_term_category(t.get("category")) == notion_helper.normalize_term_category(kw.get("category"))
-                ][:count]),
+                patch.object(pipeline_main, "select_terms_for_review", side_effect=terms_side_effect),
                 patch.object(pipeline_main, "collect_latest_news", side_effect=(news_side_effect if rss_raises else lambda **kw: [])),
                 patch.object(pipeline_main, "generate_radio_script", side_effect=fake_generate),
                 patch.object(pipeline_main, "synthesize_podcast", new=AsyncMock(side_effect=fake_synth)),
@@ -440,6 +459,60 @@ class StockPipelineIntegrationTests(unittest.TestCase):
         )
         self.assertEqual(manifest["deterministic_checks"]["pillar"], "fundamentals")
         self.assertEqual(updated, [("p3", 1)])
+
+    def test_notion_inbox_failure_continues_broadcast_and_records_degradation(self):
+        monday = datetime(2026, 12, 7, 4, 20, tzinfo=episode_formats.JST)
+        manifest, _, _ = self._run_stock_pipeline(
+            fixed_dt=monday,
+            notion_terms=[],
+            extra_env={"NOTION_INBOX_OUTCOME": "failure"},
+        )
+        degradations = manifest["deterministic_checks"]["degradations"]
+        self.assertEqual(
+            degradations,
+            [
+                {
+                    "stage": "notion_inbox",
+                    "reason": "notion_inbox_failed",
+                    "action": "continued_without_inbox",
+                }
+            ],
+        )
+
+    def test_saturday_learning_source_error_falls_back_to_orchestrator_with_audit_warning(self):
+        saturday = datetime(2026, 12, 12, 4, 20, tzinfo=episode_formats.JST)
+        manifest, _, updated = self._run_stock_pipeline(
+            fixed_dt=saturday,
+            notion_terms=[],
+            select_terms_raises=api_client.ExternalServiceError(
+                "External service returned HTTP 404: POST https://api.notion.com/v1/databases/xxx/query"
+            ),
+            extra_env={"NOTION_INBOX_OUTCOME": "failure"},
+        )
+        checks = manifest["deterministic_checks"]
+        self.assertEqual(checks["scheduled_pillar"], "fundamentals")
+        self.assertEqual(checks["pillar"], "orchestrator")
+        self.assertEqual(checks["pillar_fallback_reason"], "learning_source_unavailable")
+        self.assertEqual(updated, [])
+        self.assertEqual(len(checks["degradations"]), 2)
+        manifest["gemini_qa_summary"] = {"status": "completed", "issues": []}
+        self.assertEqual(
+            antigravity_review_notifier.classify_daily_audit(manifest, "2026-12-12"),
+            "注意",
+        )
+        described = antigravity_review_notifier.describe_degradations(checks["degradations"])
+        self.assertEqual(described[0]["stage_label"], "Notion受信箱の取り込み")
+        self.assertEqual(described[1]["stage_label"], "学習ストアからのテーマ取得")
+        self.assertIn("柱①", described[1]["action_label"])
+
+    def test_process_inbox_formats_404_error_hint(self):
+        err = api_client.ExternalServiceError(
+            "External service returned HTTP 404: POST https://api.notion.com/v1/databases/***/query"
+        )
+        hint = process_inbox.format_inbox_error_hint(err)
+        self.assertIn("HTTP 404", hint)
+        self.assertIn("NOTION_INBOX_DATABASE_ID", hint)
+        self.assertEqual(process_inbox.format_inbox_error_hint(RuntimeError("other")), "")
 
 
 if __name__ == "__main__":
