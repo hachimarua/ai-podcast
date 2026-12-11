@@ -123,10 +123,15 @@ jobs:
         NOTION_API_KEY: ${{ secrets.NOTION_API_KEY }}
         NOTION_DATABASE_ID: ${{ secrets.NOTION_DATABASE_ID }}
         NOTION_INBOX_DATABASE_ID: ${{ secrets.NOTION_INBOX_DATABASE_ID }}
+        LEARNING_SOURCE_REPO: ${{ secrets.LEARNING_SOURCE_REPO }}
         BASE_URL: "https://hachimarua.github.io/ai-podcast"
         BGM_VOLUME: "0.30"
         ALLOW_MOCK_DATA: "false"
       run: |
+        if [ -n "${LEARNING_SOURCE_REPO:-}" ]; then
+          echo "Cloud learning store is configured; skipping legacy Notion Inbox."
+          exit 0
+        fi
         python process_inbox.py
 
     - name: Run Podcast Pipeline
@@ -136,6 +141,8 @@ jobs:
         NOTION_API_KEY: ${{ secrets.NOTION_API_KEY }}
         NOTION_DATABASE_ID: ${{ secrets.NOTION_DATABASE_ID }}
         NOTION_INBOX_DATABASE_ID: ${{ secrets.NOTION_INBOX_DATABASE_ID }}
+        LEARNING_SOURCE_REPO: ${{ secrets.LEARNING_SOURCE_REPO }}
+        LEARNING_SOURCE_TOKEN: ${{ secrets.LEARNING_SOURCE_TOKEN }}
         NOTION_INBOX_OUTCOME: ${{ steps.process_inbox.outcome }}
         BASE_URL: "https://hachimarua.github.io/ai-podcast"
         BGM_VOLUME: "0.30"

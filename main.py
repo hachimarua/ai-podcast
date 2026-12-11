@@ -5,6 +5,11 @@ from datetime import datetime
 from mutagen.mp3 import MP3
 from dotenv import load_dotenv
 from api_client import ExternalServiceError
+from learning_store import (
+    CloudLearningStoreConfigurationError,
+    is_cloud_learning_store_configured,
+    select_cloud_terms_for_review,
+)
 from notion_helper import (
     NotionConfigurationError,
     is_notion_configured,
@@ -228,13 +233,26 @@ async def async_main():
         if pillar in ("adopted_tech", "fundamentals"):
             requested_category = "導入技術" if pillar == "adopted_tech" else "基礎"
             try:
-                selected_terms = select_terms_for_review(
-                    format_spec.max_review_terms,
-                    recent_manifests=history_manifests,
-                    preferred_term_keys=(existing_today or {}).get("selected_term_keys"),
-                    category=requested_category,
-                )
-            except (ExternalServiceError, NotionConfigurationError) as exc:
+                if is_cloud_learning_store_configured():
+                    selected_terms = select_cloud_terms_for_review(
+                        format_spec.max_review_terms,
+                        recent_manifests=history_manifests,
+                        all_manifests=all_published_manifests,
+                        preferred_term_keys=(existing_today or {}).get("selected_term_keys"),
+                        category=requested_category,
+                    )
+                else:
+                    selected_terms = select_terms_for_review(
+                        format_spec.max_review_terms,
+                        recent_manifests=history_manifests,
+                        preferred_term_keys=(existing_today or {}).get("selected_term_keys"),
+                        category=requested_category,
+                    )
+            except (
+                ExternalServiceError,
+                NotionConfigurationError,
+                CloudLearningStoreConfigurationError,
+            ) as exc:
                 selected_terms = []
                 pillar_fallback_reason = "learning_source_unavailable"
                 pillar = "orchestrator"
@@ -909,13 +927,18 @@ async def async_main():
     else:
         print("ローカル環境での実行を検知しました。配信RSSとepisodes/へのアーカイブは更新せず、todays_podcast.mp3 の生成のみに留めます。")
     
-    # 7. Notion側の復習履歴をアップデート (すべてのステップが成功した後にのみ更新)
-    print("\n[Step 7] Notion DBの復習回数と日付を更新しています...")
+    # 7. 復習履歴のアップデート (クラウド学習ストア時は episode_manifests から自動集計するため不要)
+    print("\n[Step 7] 復習履歴の更新を確認しています...")
+    using_cloud_store = is_cloud_learning_store_configured() or any(
+        term.get("source") == "cloud_github" for term in selected_terms
+    )
     pending_review_terms = terms_requiring_review_update(
         selected_terms, broadcast_date
     )
     if trial_mode:
-        print("Phase 10非公開トライアルのため、Notionの復習履歴は更新しません。")
+        print("Phase 10非公開トライアルのため、復習履歴は更新しません。")
+    elif using_cloud_store:
+        print("クラウド学習ストア利用中のため、復習履歴は episode_manifests から自動集計します（外部DBへの書き戻し不要）。")
     elif not selected_terms:
         print("ニュース特集として生成したため、Notionの復習履歴は更新しません。")
     elif not pending_review_terms:
