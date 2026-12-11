@@ -435,9 +435,29 @@ def process_inbox():
         print(f"\n形式が整わなかった {len(skipped)} 件は受信箱に残しました（受信箱の {positions} 件目）。")
     print("\n--- 受信箱の自動振り分け処理が完了しました ---")
 
+def format_inbox_error_hint(exc: BaseException) -> str:
+    """Return a concise diagnostic hint for common Notion inbox API errors."""
+    message = str(exc)
+    if "HTTP 404" in message:
+        return (
+            "ヒント: Notion から HTTP 404 が返りました。"
+            "受信箱データベースが削除・移動されたか、右上の「接続（Connections）」からインテグレーションが外れたか、"
+            "GitHub Secrets の NOTION_INBOX_DATABASE_ID が不一致の可能性があります。"
+        )
+    if "HTTP 401" in message or "HTTP 403" in message:
+        return (
+            "ヒント: Notion の認証または権限エラーです。"
+            "GitHub Secrets の NOTION_API_KEY と対象データベースの接続権限を確認してください。"
+        )
+    return ""
+
+
 if __name__ == "__main__":
     try:
         process_inbox()
     except Exception as exc:
         print(f"[Fatal] Inbox processing stopped safely: {type(exc).__name__}: {exc}")
+        hint = format_inbox_error_hint(exc)
+        if hint:
+            print(hint)
         raise SystemExit(1) from exc

@@ -66,7 +66,9 @@ PUBLIC_CHECK_KEYS = {
 PUBLIC_CHECK_STRINGS = PUBLIC_NEWS_SOURCES | {
     "daily", "lab", "stock", "world", "japan", "research", "official", "reporting",
     "orchestrator", "adopted_tech", "fundamentals",
-    "no_adopted_tech_stock", "no_fundamentals_stock",
+    "no_adopted_tech_stock", "no_fundamentals_stock", "learning_source_unavailable",
+    "notion_inbox", "learning_source", "notion_inbox_failed",
+    "continued_without_inbox", "fallback_to_orchestrator",
     "notion_match", "least_recent_source", "fresh_japan_lane", "different_source",
     "candidate_fallback", "official_basis", "corroborating_source",
     "weekly_primary_candidate", "weekly_diverse_candidate",
