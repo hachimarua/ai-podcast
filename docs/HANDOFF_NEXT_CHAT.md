@@ -1,7 +1,18 @@
 # AI学習ラジオ 次チャット申し送り
 
-最終確認: 2026-12-07
-状態: **3本柱ストック型（週3回：月・水・土）＋台本 `gemini-4-neon` へ刷新し、自動配信のルーティン化を再開（`config/auto_generation.json` `paused: false`）。Notion AI学習DBに `種別`（`基礎` / `導入技術`）を追加済み。**
+最終確認: 2026-12-12
+状態: **3本柱ストック型（週3回：月・水・土）＋台本 `gemini-4-neon`＋完全クラウド完結の学習ストア（非公開 GitHub リポジトリ読み取り＋`episode_manifests` 復習集計＋Cloudflare Worker 投入窓口）へ移行完了。ワークフローから Notion 依存を完全撤去済み。**
+
+
+## 2026-12-12 変更: 学習ストアの完全クラウド完結移行と Notion 依存の撤去（PR #69〜#71）
+
+- **背景**: 2026-12-12 04:17 JST の自動実行が Notion 受信箱の HTTP 404 で停止。Notion の終了方針に合わせて、学習ノートの投入・保管・選定・放送・復習管理を Mac と Notion なしで完結する構成へ刷新した。
+- **PR #69（障害耐性・止血）**: 学習ストア障害時でも配信を止めずに柱①（AI統括ナレッジ）へ自動切替し、日次監査で「注意」を報告するよう `main.py`・`episode_history.py`・`antigravity_review_notifier.py` を強化。
+- **PR #70（クラウド学習ストア本体）**: `learning_store.py` を新設。GitHub Secrets の `LEARNING_SOURCE_REPO` / `LEARNING_SOURCE_TOKEN`（Contents: Read-only）を使い、Tarball API 1リクエストで `notes/*.md` を読み取る（`ai_radio: true` / `"ready"` のみ採用、`clinical: true` や秘密情報は自動除外）。復習回数と最終復習日は `episode_manifests/*.json` と frontmatter 初期値から自動集計するため、外部DBへの書き戻し不要。
+- **PR #71（投入窓口と Notion 完全撤去）**:
+  - `feedback-worker/src/index.js` に `POST /v1/learning-notes`（JSON）と `POST /v1/learning-notes/shortcut`（plain text 対応）を追加し、スマホ・Mac から非公開学習ストアリポジトリへ直接 Markdown を追加できるようにした。
+  - `scripts/save_learning_note.py`（Mac `⌥⌘L`）の送信先を旧 Notion 受信箱から `POST /v1/learning-notes` へ切替。
+  - `.github/workflows/podcast.yml` から `Process Notion Inbox` ステップと `NOTION_*` 環境変数を完全撤去。
 
 
 ## 2026-12-07 変更: 3本柱ストック型へのリニューアルと週3回ルーティン再開

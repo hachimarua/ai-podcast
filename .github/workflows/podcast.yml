@@ -114,36 +114,12 @@ jobs:
           echo "Episode history already initialized; skipping bootstrap."
         fi
 
-    - name: Process Notion Inbox
-      id: process_inbox
-      continue-on-error: true
-      if: ${{ (steps.check_idempotency.outputs.skip != 'true') && (github.event_name != 'workflow_dispatch' || (inputs.bootstrap_only != true && inputs.qa_existing_only != true && inputs.phase10_trial != true && inputs.weekly_lab_trial != true)) }}
-      env:
-        GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        NOTION_API_KEY: ${{ secrets.NOTION_API_KEY }}
-        NOTION_DATABASE_ID: ${{ secrets.NOTION_DATABASE_ID }}
-        NOTION_INBOX_DATABASE_ID: ${{ secrets.NOTION_INBOX_DATABASE_ID }}
-        LEARNING_SOURCE_REPO: ${{ secrets.LEARNING_SOURCE_REPO }}
-        BASE_URL: "https://hachimarua.github.io/ai-podcast"
-        BGM_VOLUME: "0.30"
-        ALLOW_MOCK_DATA: "false"
-      run: |
-        if [ -n "${LEARNING_SOURCE_REPO:-}" ]; then
-          echo "Cloud learning store is configured; skipping legacy Notion Inbox."
-          exit 0
-        fi
-        python process_inbox.py
-
     - name: Run Podcast Pipeline
       if: ${{ (steps.check_idempotency.outputs.skip != 'true') && (github.event_name != 'workflow_dispatch' || (inputs.bootstrap_only != true && inputs.qa_existing_only != true)) }}
       env:
         GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        NOTION_API_KEY: ${{ secrets.NOTION_API_KEY }}
-        NOTION_DATABASE_ID: ${{ secrets.NOTION_DATABASE_ID }}
-        NOTION_INBOX_DATABASE_ID: ${{ secrets.NOTION_INBOX_DATABASE_ID }}
         LEARNING_SOURCE_REPO: ${{ secrets.LEARNING_SOURCE_REPO }}
         LEARNING_SOURCE_TOKEN: ${{ secrets.LEARNING_SOURCE_TOKEN }}
-        NOTION_INBOX_OUTCOME: ${{ steps.process_inbox.outcome }}
         BASE_URL: "https://hachimarua.github.io/ai-podcast"
         BGM_VOLUME: "0.30"
         ALLOW_MOCK_DATA: "false"
