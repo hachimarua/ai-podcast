@@ -10,6 +10,15 @@
     <itunes:category text="Technology"/>
     <itunes:image href="https://hachimarua.github.io/ai-podcast/cover.png"/>
     <item>
+      <title>普遍基礎の再解釈｜Queueの基本から学ぶAI自動化の詰まりと課金暴走の防ぎ方</title>
+      <description>普遍基礎の再解釈（6〜8分）｜テーマ: Queueの基本から学ぶAI自動化の詰まりと課金暴走の防ぎ方</description>
+      <pubDate>Sat, 12 Dec 2026 07:31:53 +0900</pubDate>
+      <enclosure url="https://hachimarua.github.io/ai-podcast/episodes/podcast_20261212_073153.mp3" length="2734628" type="audio/mpeg"/>
+      <guid isPermaLink="false">podcast_20261212_073153.mp3</guid>
+      <itunes:author>Antigravity Agent</itunes:author>
+      <itunes:duration>06:18</itunes:duration>
+    </item>
+    <item>
       <title>AI統括ナレッジ｜AIエージェントに渡す仕様書の最小単位：目的・境界・完了条件</title>
       <description>AI統括ナレッジ（6〜8分）｜テーマ: AIエージェントに渡す仕様書の最小単位：目的・境界・完了条件</description>
       <pubDate>Wed, 09 Dec 2026 04:17:47 +0900</pubDate>
