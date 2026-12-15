@@ -1,0 +1,26 @@
+{
+  "broadcast_date": "2026-12-16",
+  "category": "audio_quality",
+  "created_at": "2026-12-15T19:21:04.215296+00:00",
+  "decided_at": null,
+  "decision_reason": null,
+  "episode_id": "podcast_20261216_041803",
+  "evidence": [
+    {
+      "category": "format",
+      "evidence": "日付や固有名詞を含む最新ニュースではなく、一般的なエージェント運用ノウハウの解説になっています。",
+      "severity": "warning",
+      "timestamp": "00:04"
+    }
+  ],
+  "overall_score": 2,
+  "proposal_id": "qa-podcast_20261216_041803",
+  "safe_auto_apply": false,
+  "schema_version": 1,
+  "severity": "warning",
+  "status": "pending",
+  "suggested_changes": [
+    "特定のリリースや業界動向など具体的な出来事を起点とした構成に変更してください。"
+  ],
+  "summary": "AIエージェントの例外処理と無限ループ対策を解説する内容です。音声品質や掛け合いは良好ですが、具体的な時事ニュースの伝達ではありません。"
+}
