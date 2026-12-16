@@ -70,6 +70,8 @@ from gemini_models import (
 )
 from stock_pillars import (
     PILLAR_LABELS,
+    STOCK_HISTORY_WINDOW,
+    choose_adopted_tech_fallback_pillar,
     extract_manifest_curriculum_id,
     extract_manifest_pillar,
     load_all_published_manifests,
@@ -229,25 +231,45 @@ async def async_main():
         pillar = scheduled_pillar
         print(f"\n[Step 1] 3本柱ストック番組の選定を開始します（予定柱: {PILLAR_LABELS[pillar]}）...")
         all_published_manifests = load_all_published_manifests(manifests_dir)
+        stock_history_manifests = sorted(
+            (
+                manifest
+                for manifest in all_published_manifests
+                if manifest.get("broadcast_date") != broadcast_date
+            ),
+            key=lambda item: (
+                str(item.get("broadcast_date") or ""),
+                str(item.get("generated_at") or ""),
+                str(item.get("episode_id") or ""),
+            ),
+            reverse=True,
+        )[:STOCK_HISTORY_WINDOW]
+        recent_topics = [
+            manifest.get("primary_topic", "")
+            for manifest in stock_history_manifests[:6]
+            if manifest.get("primary_topic")
+        ]
+
+        def _fetch_learning_terms(requested_cat: str):
+            if is_cloud_learning_store_configured():
+                return select_cloud_terms_for_review(
+                    format_spec.max_review_terms,
+                    recent_manifests=stock_history_manifests,
+                    all_manifests=all_published_manifests,
+                    preferred_term_keys=(existing_today or {}).get("selected_term_keys"),
+                    category=requested_cat,
+                )
+            return select_terms_for_review(
+                format_spec.max_review_terms,
+                recent_manifests=stock_history_manifests,
+                preferred_term_keys=(existing_today or {}).get("selected_term_keys"),
+                category=requested_cat,
+            )
 
         if pillar in ("adopted_tech", "fundamentals"):
             requested_category = "導入技術" if pillar == "adopted_tech" else "基礎"
             try:
-                if is_cloud_learning_store_configured():
-                    selected_terms = select_cloud_terms_for_review(
-                        format_spec.max_review_terms,
-                        recent_manifests=history_manifests,
-                        all_manifests=all_published_manifests,
-                        preferred_term_keys=(existing_today or {}).get("selected_term_keys"),
-                        category=requested_category,
-                    )
-                else:
-                    selected_terms = select_terms_for_review(
-                        format_spec.max_review_terms,
-                        recent_manifests=history_manifests,
-                        preferred_term_keys=(existing_today or {}).get("selected_term_keys"),
-                        category=requested_category,
-                    )
+                selected_terms = _fetch_learning_terms(requested_category)
             except (
                 ExternalServiceError,
                 NotionConfigurationError,
@@ -273,17 +295,42 @@ async def async_main():
                         if pillar == "adopted_tech"
                         else "no_fundamentals_stock"
                     )
-                    pillar = "orchestrator"
-                    print(
-                        f"[Pillar Fallback] 選出可能な「{requested_category}」項目がないため、柱①（AI統括ナレッジ）へ切り替えます。"
-                    )
+                    if (
+                        pillar == "adopted_tech"
+                        and choose_adopted_tech_fallback_pillar(stock_history_manifests)
+                        == "fundamentals"
+                    ):
+                        try:
+                            fallback_terms = _fetch_learning_terms("基礎")
+                        except (
+                            ExternalServiceError,
+                            NotionConfigurationError,
+                            CloudLearningStoreConfigurationError,
+                        ):
+                            fallback_terms = []
+                        if fallback_terms:
+                            selected_terms = fallback_terms
+                            pillar = "fundamentals"
+                            print(
+                                "[Pillar Fallback] 選出可能な「導入技術」項目がなく、直近回が柱①のため柱③（普遍基礎の再解釈）へ切り替えます。"
+                            )
+                        else:
+                            pillar = "orchestrator"
+                            print(
+                                f"[Pillar Fallback] 選出可能な「{requested_category}」および「基礎」項目がないため、柱①（AI統括ナレッジ）へ切り替えます。"
+                            )
+                    else:
+                        pillar = "orchestrator"
+                        print(
+                            f"[Pillar Fallback] 選出可能な「{requested_category}」項目がないため、柱①（AI統括ナレッジ）へ切り替えます。"
+                        )
 
         if pillar == "orchestrator":
             curriculum = load_orchestrator_curriculum()
             curriculum_topic = select_curriculum_topic(
                 curriculum,
                 all_published_manifests,
-                recent_manifests=history_manifests,
+                recent_manifests=stock_history_manifests,
                 preferred_curriculum_id=extract_manifest_curriculum_id(existing_today),
             )
             print(f"【本日のカリキュラムテーマ】: [{curriculum_topic.id}] {curriculum_topic.title}")

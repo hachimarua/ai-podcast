@@ -115,6 +115,79 @@ class CurriculumAndPillarSelectionTests(unittest.TestCase):
         )
         self.assertEqual(wrapped.id, topics[0].id)
 
+    def test_curriculum_selection_avoids_cross_pillar_concept_overlap_and_same_domain(self):
+        topics = stock_pillars.load_orchestrator_curriculum()
+        # Simulate 12/06 fundamentals Fail-Open/Fail-Closed + 12/09 orch-01 + 12/14 orch-02.
+        # orch-03 ("親切な握りつぶし" / "意図しないフェイルオープン") overlaps Fail-Closed, so it must be deferred.
+        recent_manifests = [
+            {
+                "broadcast_date": "2026-12-14",
+                "publish_status": "published",
+                "primary_topic": "見かけのグリーンを防ぐAI時代の回帰テスト設計",
+                "deterministic_checks": {"pillar": "orchestrator", "curriculum_id": "orch-02"},
+            },
+            {
+                "broadcast_date": "2026-12-12",
+                "publish_status": "published",
+                "primary_topic": "Queueの基本から学ぶAI自動化の詰まりと課金暴走の防ぎ方",
+                "deterministic_checks": {"pillar": "fundamentals"},
+            },
+            {
+                "broadcast_date": "2026-12-09",
+                "publish_status": "published",
+                "primary_topic": "AIエージェントに渡す仕様書の最小単位：目的・境界・完了条件",
+                "deterministic_checks": {"pillar": "orchestrator", "curriculum_id": "orch-01"},
+            },
+            {
+                "broadcast_date": "2026-12-06",
+                "publish_status": "published",
+                "primary_topic": "Fail-Open/Fail-ClosedとAI時代の失敗設計",
+                "deterministic_checks": {"pillar": "fundamentals"},
+            },
+        ]
+        chosen = stock_pillars.select_curriculum_topic(
+            topics, recent_manifests, recent_manifests=recent_manifests
+        )
+        self.assertNotEqual(chosen.id, "orch-03")
+        self.assertEqual(chosen.id, "orch-04")
+
+        # Same-domain avoidance: if last orchestrator episode was orch-04 (セキュリティ境界),
+        # and orch-10 (セキュリティ境界) vs orch-11 (モデル・コスト戦略) are tied, prefer non-same domain.
+        subset = [t for t in topics if t.id in {"orch-04", "orch-10", "orch-11"}]
+        after_sec = [
+            {
+                "broadcast_date": "2026-12-16",
+                "publish_status": "published",
+                "primary_topic": "最小権限の原則",
+                "deterministic_checks": {"pillar": "orchestrator", "curriculum_id": "orch-04"},
+            }
+        ]
+        next_topic = stock_pillars.select_curriculum_topic(
+            subset, after_sec, recent_manifests=after_sec
+        )
+        self.assertEqual(next_topic.id, "orch-11")
+
+    def test_choose_adopted_tech_fallback_pillar_alternates_after_orchestrator(self):
+        self.assertEqual(stock_pillars.choose_adopted_tech_fallback_pillar([]), "orchestrator")
+        after_orch = [
+            {
+                "publish_status": "published",
+                "deterministic_checks": {"pillar": "orchestrator"},
+            }
+        ]
+        self.assertEqual(
+            stock_pillars.choose_adopted_tech_fallback_pillar(after_orch), "fundamentals"
+        )
+        after_fund = [
+            {
+                "publish_status": "published",
+                "deterministic_checks": {"pillar": "fundamentals"},
+            }
+        ]
+        self.assertEqual(
+            stock_pillars.choose_adopted_tech_fallback_pillar(after_fund), "orchestrator"
+        )
+
     def test_pick_supporting_news_returns_at_most_one_matching_article(self):
         items = [
             {"source": "Blog A", "title": "Unrelated coffee recipe", "content": "beans", "evidence_role": "reporting"},
@@ -218,6 +291,28 @@ class StockPromptAndRssTests(unittest.TestCase):
             self.assertEqual(m2["title"], "導入技術解説｜CASロックの仕組み")
             self.assertEqual(m3["title"], "普遍基礎の再解釈｜Fail-OpenとFail-Closed")
             self.assertEqual(m4["title"], "Daily Brief｜旧Daily回")
+
+    def test_archive_today_podcast_creates_new_guid_when_existing_today_is_withdrawn(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            episodes_dir = base / "episodes"
+            manifests_dir = base / "episode_manifests"
+            episodes_dir.mkdir()
+            manifests_dir.mkdir()
+            (base / "todays_podcast.mp3").write_bytes(b"new-audio")
+            old_mp3 = episodes_dir / "podcast_20261216_041803.mp3"
+            old_mp3.write_bytes(b"withdrawn-audio")
+            (manifests_dir / "podcast_20261216_041803.json").write_text(
+                json.dumps({"episode_id": "podcast_20261216_041803", "publish_status": "withdrawn"}),
+                encoding="utf-8",
+            )
+            fake_now = datetime(2026, 12, 16, 11, 30, 0, tzinfo=episode_formats.JST)
+            with patch.object(podcast_generator, "__file__", str(base / "podcast_generator.py")):
+                archived = podcast_generator.archive_today_podcast(now=fake_now)
+
+            self.assertEqual(archived, "podcast_20261216_113000.mp3")
+            self.assertEqual(old_mp3.read_bytes(), b"withdrawn-audio")
+            self.assertEqual((episodes_dir / "podcast_20261216_113000.mp3").read_bytes(), b"new-audio")
 
 
 class ScheduleAndNotifierWeeklyTests(unittest.TestCase):
@@ -437,6 +532,42 @@ class StockPipelineIntegrationTests(unittest.TestCase):
         self.assertEqual(manifest["deterministic_checks"]["pillar"], "orchestrator")
         self.assertEqual(manifest["deterministic_checks"]["pillar_fallback_reason"], "no_adopted_tech_stock")
         self.assertEqual(updated, [])
+
+    def test_wednesday_falls_back_to_fundamentals_after_monday_orchestrator(self):
+        wednesday = datetime(2026, 12, 16, 11, 30, tzinfo=episode_formats.JST)
+        only_fundamentals = [
+            {
+                "id": "p-ser",
+                "name": "シリアライゼーション",
+                "content": "データを保存・転送できる形式へ変換する仕組み。",
+                "review_count": 0,
+                "last_reviewed": None,
+                "category": "基礎",
+            }
+        ]
+        prior_manifest = {
+            "schema_version": 1,
+            "episode_id": "podcast_20261214_041751",
+            "broadcast_date": "2026-12-14",
+            "generated_at": "2026-12-13T19:20:00+00:00",
+            "publish_status": "published",
+            "episode_format": "stock",
+            "primary_topic": "見かけのグリーンを防ぐAI時代の回帰テスト設計",
+            "deterministic_checks": {"pillar": "orchestrator", "curriculum_id": "orch-02"},
+        }
+        with patch.object(
+            pipeline_main, "load_all_published_manifests", return_value=[prior_manifest]
+        ):
+            manifest, _, updated = self._run_stock_pipeline(
+                fixed_dt=wednesday, notion_terms=only_fundamentals
+            )
+        self.assertEqual(manifest["deterministic_checks"]["scheduled_pillar"], "adopted_tech")
+        self.assertEqual(manifest["deterministic_checks"]["pillar"], "fundamentals")
+        self.assertEqual(
+            manifest["deterministic_checks"]["pillar_fallback_reason"],
+            "no_adopted_tech_stock",
+        )
+        self.assertEqual(updated, [("p-ser", 0)])
 
     def test_wednesday_uses_adopted_tech_and_updates_notion_when_available(self):
         wednesday = datetime(2026, 12, 9, 4, 20, tzinfo=episode_formats.JST)

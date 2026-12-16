@@ -180,6 +180,40 @@ class CloudLearningStoreUnitTests(unittest.TestCase):
         self.assertEqual([t["id"] for t in picked_fund], ["id-2"])
         self.assertEqual([t["id"] for t in picked_adopted], ["id-3"])
 
+    def test_select_cloud_terms_skips_cross_pillar_recent_concept_overlap(self):
+        tar_bytes = _build_tarball(
+            {
+                "notes/a.md": "---\nid: \"id-fc\"\ntitle: \"Fail-Open/Fail-Closed\"\ncategory: \"基礎\"\nai_radio: true\ninitial_review_count: 0\n---\n\n障害設計。\n",
+                "notes/b.md": "---\nid: \"id-ser\"\ntitle: \"シリアライゼーション\"\ncategory: \"基礎\"\nai_radio: true\ninitial_review_count: 1\n---\n\n直列化。\n",
+            }
+        )
+        recent_manifests = [
+            {
+                "broadcast_date": "2026-12-06",
+                "publish_status": "published",
+                "primary_topic": "Fail-Open/Fail-ClosedとAI時代の失敗設計",
+                "selected_term_keys": [],
+            }
+        ]
+        with (
+            patch.dict(
+                os.environ,
+                {
+                    "LEARNING_SOURCE_REPO": "example-owner/example-notes",
+                    "LEARNING_SOURCE_TOKEN": "test-token",
+                },
+                clear=False,
+            ),
+            patch.object(learning_store, "request_bytes", return_value=tar_bytes),
+        ):
+            picked = learning_store.select_cloud_terms_for_review(
+                1,
+                category="基礎",
+                recent_manifests=recent_manifests,
+                all_manifests=recent_manifests,
+            )
+        self.assertEqual([t["id"] for t in picked], ["id-ser"])
+
 
 class CloudStorePipelineIntegrationTests(unittest.TestCase):
     def test_saturday_stock_uses_cloud_store_and_skips_notion_writeback(self):

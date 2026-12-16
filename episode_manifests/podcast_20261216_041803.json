@@ -256,7 +256,10 @@
   "pipeline_version": "phase8",
   "primary_topic": "AIエージェントの暴走と「親切な握りつぶし」を防ぐFail-Closed設計",
   "public_topic": "AIエージェントの暴走と「親切な握りつぶし」を防ぐFail-Closed設計",
-  "publish_status": "published",
+  "publish_status": "withdrawn",
+  "withdrawn_at": "2026-12-16T11:25:00+09:00",
+  "withdrawn_reason": "recent_concept_overlap_fail_closed",
+  "incident_summary": "12/6配信のFail-Open/Fail-Closed回と概念が重複し、水曜の導入技術在庫ゼロによる柱①連続フォールバックも重なったため、履歴を残した上で公開RSSから取り下げ。",
   "schema_version": 1,
   "script_minhash": [
     4486472414653294,

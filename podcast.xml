@@ -10,15 +10,6 @@
     <itunes:category text="Technology"/>
     <itunes:image href="https://hachimarua.github.io/ai-podcast/cover.png"/>
     <item>
-      <title>AI統括ナレッジ｜AIエージェントの暴走と「親切な握りつぶし」を防ぐFail-Closed設計</title>
-      <description>AI統括ナレッジ（6〜8分）｜テーマ: AIエージェントの暴走と「親切な握りつぶし」を防ぐFail-Closed設計</description>
-      <pubDate>Wed, 16 Dec 2026 04:18:03 +0900</pubDate>
-      <enclosure url="https://hachimarua.github.io/ai-podcast/episodes/podcast_20261216_041803.mp3" length="2663276" type="audio/mpeg"/>
-      <guid isPermaLink="false">podcast_20261216_041803.mp3</guid>
-      <itunes:author>Antigravity Agent</itunes:author>
-      <itunes:duration>06:10</itunes:duration>
-    </item>
-    <item>
       <title>AI統括ナレッジ｜見かけのグリーンを防ぐAI時代の回帰テスト設計</title>
       <description>AI統括ナレッジ（6〜8分）｜テーマ: 見かけのグリーンを防ぐAI時代の回帰テスト設計</description>
       <pubDate>Mon, 14 Dec 2026 04:17:51 +0900</pubDate>
