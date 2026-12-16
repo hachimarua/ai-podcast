@@ -206,8 +206,78 @@ requires_human_reviewをtrueにしてください。
 """.strip()
 
 
-def analyze_audio(client, model: str, audio_path: str | os.PathLike[str]) -> AudioQAAnalysis:
+STOCK_QA_PROMPT = """
+この日本語AI学習ラジオ（ストック型解説番組）を、公開後の品質監査担当として最後まで聞いてください。
+
+【最重要監査項目：内容の堂々巡り・水増し・反復ループの検知】
+- 番組内で同じ説明、同じ話題、同じ結論を言葉を変えて何度も繰り返していないか（内容ループ・堂々巡りの厳格検知）。
+- 情報量が少ない話題を無理に長尺へ引き伸ばし、1回聞けば分かる話を3回も4回も繰り返す「中身のない水増し」になっていないか。
+- 新しい構造や論点の展開がなく、同じ感想や相づちをループさせて時間を稼いでいる場合は、音質や発音が明瞭であっても必ず repetition カテゴリの問題（severity: warning または critical）として指摘してください。
+- その場合、has_internal_repetition を true にし、requires_human_review を true（黄色信号）にし、overall_score は 3 以下（深刻なら 1〜2）に減点してください。
+
+【最重要監査項目：ストック型解説番組として成立しているか】
+- この番組は最新ニュース速報ではなく、AI統括ナレッジ・導入技術解説・普遍基礎の再解釈を扱うストック型の学習解説番組です。
+- したがって、日付や時事ニュースの報道がないこと自体は正常であり、最新ニュースではないことを理由に減点したり format 問題を指摘したりしないでください。
+- 代わりに、聴き終えたあとに「取り上げた概念・設計・技術の構造や、実務で使える判断軸」を一つでも持ち帰れるかを確認してください。具体例、仕組みの分解、設計上のトレードオフや見極めポイントが語られているかが評価軸です。
+- 抽象的なスローガンや一般論だけを薄く繰り返している場合、または素材に書かれていないことを「記事には書かれていません」「確認できません」と述べて尺を埋めている場合は、中身の欠落として delivers_news を false、requires_human_review を true、overall_score を 2 以下にしてください。
+- 具体的な仕組み・事例・判断軸が語られていれば、時事ニュースでなくても delivers_news は true にしてください（互換スキーマ上、中身の伝達成立フラグとして扱います）。
+
+【最重要監査項目：対話の自然さと役割分担（一方的なインタビュー構造の検知）】
+- ケンジとアミが対等な共同ホストとして会話しているか。片方が記者やインタビュアーのように延々と質問を浴びせ、もう片方が答えるだけの「一問一答インタビュー」になっていないか。
+- キャスター側も一定の前提知識を持って解説を咀嚼しているか（何の情報も持たない素人として質問攻めにしていないか）。
+- 一方の発話がほぼすべて質問で占められているような不自然な構造があれば、dialogue_naturalness_score を 3 以下にし、category: "speaker" または "format" の問題（severity: warning または critical）として指摘し、requires_human_review を true にしてください。
+
+【その他の音声品質評価】
+- ケンジとアミの音声が明瞭で、話者の切り替えが不自然でないか
+- 誤読、記号の読み上げ、文の途中切れ、単語やフレーズの吃音・音声ループがないか
+- BGMが声を覆っていないか、急な音量変化やクリッピングがないか
+- 間、テンポ、会話の応酬が通勤中に聞きやすいか
+
+音声から確認できない事実は推測しないでください。問題を挙げる場合はMM:SSの時刻と、
+実際に聞こえた根拠を付けてください。単なる好みはinfoとし、人間の確認が必要な問題（内容ループ・水増しを含む）は
+requires_human_reviewをtrueにしてください。
+""".strip()
+
+
+def select_qa_prompt(episode_format: str | None = None) -> str:
+    """Choose the QA prompt matching the broadcast format."""
+    resolved = (
+        episode_format
+        if episode_format is not None
+        else os.getenv("PODCAST_EPISODE_FORMAT", "daily")
+    )
+    if str(resolved or "").strip().lower() == "stock":
+        return STOCK_QA_PROMPT
+    return QA_PROMPT
+
+
+def _infer_episode_format_from_manifest(
+    episode_id: str,
+    manifests_dir: str | os.PathLike[str] = "episode_manifests",
+) -> str | None:
+    manifest_path = Path(manifests_dir) / f"{episode_id}.json"
+    if not manifest_path.is_file():
+        return None
+    try:
+        data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if isinstance(data, dict):
+        fmt = data.get("episode_format")
+        if isinstance(fmt, str) and fmt.strip():
+            return fmt.strip().lower()
+    return None
+
+
+def analyze_audio(
+    client,
+    model: str,
+    audio_path: str | os.PathLike[str],
+    *,
+    episode_format: str | None = None,
+) -> AudioQAAnalysis:
     uploaded = client.files.upload(file=str(audio_path))
+    prompt = select_qa_prompt(episode_format)
     try:
         config_kwargs = {
             "response_mime_type": "application/json",
@@ -217,7 +287,7 @@ def analyze_audio(client, model: str, audio_path: str | os.PathLike[str]) -> Aud
             config_kwargs["temperature"] = 0.0
         response = client.models.generate_content(
             model=model,
-            contents=[uploaded, QA_PROMPT],
+            contents=[uploaded, prompt],
             config=types.GenerateContentConfig(**config_kwargs),
         )
         if response.parsed:
@@ -234,6 +304,7 @@ def run_shadow_audio_qa(
     audio_path: str | os.PathLike[str],
     model: str | None = None,
     *,
+    episode_format: str | None = None,
     max_retries: int = 2,
     retry_delays: tuple[float, ...] = (10.0, 30.0),
 ) -> dict:
@@ -258,7 +329,12 @@ def run_shadow_audio_qa(
     last_exc: Exception | None = None
     for attempt in range(max_retries + 1):
         try:
-            analysis = analyze_audio(client, selected_model, audio_path)
+            analysis = analyze_audio(
+                client,
+                selected_model,
+                audio_path,
+                episode_format=episode_format,
+            )
             return {
                 "status": "completed",
                 "model": selected_model,
@@ -373,9 +449,15 @@ def main():
     parser.add_argument("--broadcast-date", required=True)
     parser.add_argument("--reports-dir", default="quality_reports")
     parser.add_argument("--model", default=None)
+    parser.add_argument("--episode-format", default=None)
     args = parser.parse_args()
 
-    result = run_shadow_audio_qa(args.audio, model=args.model)
+    resolved_format = args.episode_format or _infer_episode_format_from_manifest(
+        args.episode_id
+    )
+    result = run_shadow_audio_qa(
+        args.audio, model=args.model, episode_format=resolved_format
+    )
     proposal = write_improvement_proposal(
         qa_result=result,
         episode_id=args.episode_id,

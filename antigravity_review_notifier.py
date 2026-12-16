@@ -61,6 +61,16 @@ FORMAT_NAMES = {
 FORMAT_FALLBACK_REASONS = {
     "insufficient_weekly_lab_topic": "Weekly Lab（10分版）の要件を満たす公式一次ソースの実践的深掘りテーマが不足していたため、安全にDaily Brief（通常版）へ切り替えた",
 }
+PILLAR_NAMES = {
+    "orchestrator": "柱① AI統括ナレッジ",
+    "adopted_tech": "柱② 導入技術解説",
+    "fundamentals": "柱③ 普遍基礎の再解釈",
+}
+PILLAR_FALLBACK_REASONS = {
+    "no_adopted_tech_stock": "予定していた「導入技術」の学習ノート在庫がなかったため、別の柱へ自動切替した",
+    "no_fundamentals_stock": "予定していた「基礎」の学習ノート在庫が選出できなかったため、別の柱へ自動切替した",
+    "learning_source_unavailable": "外部の学習ストアへ接続できなかったため、柱①（AI統括ナレッジ）へ自動切替した",
+}
 
 
 def check_feed_delivery(episode_id: str | None, feed_url: str | None = None) -> dict:
@@ -568,6 +578,10 @@ def build_daily_report_prompt(
             "scheduled_format", current_manifest.get("episode_format")
         )
         format_fallback_reason = checks.get("format_fallback_reason")
+        scheduled_pillar = checks.get("scheduled_pillar")
+        pillar = checks.get("pillar")
+        pillar_fallback_reason = checks.get("pillar_fallback_reason")
+        curriculum_id = checks.get("curriculum_id")
         audit_data = {
             "report_date": report_date,
             "verdict": verdict,
@@ -597,6 +611,32 @@ def build_daily_report_prompt(
             "workflow_health": workflow or {},
             "pending_proposal_id": proposal.get("proposal_id") if proposal else None,
         }
+        if (
+            current_manifest.get("episode_format") == "stock"
+            or scheduled_pillar is not None
+            or pillar is not None
+        ):
+            audit_data.update(
+                {
+                    "scheduled_pillar": scheduled_pillar,
+                    "scheduled_pillar_label": (
+                        PILLAR_NAMES.get(scheduled_pillar, scheduled_pillar)
+                        if scheduled_pillar
+                        else None
+                    ),
+                    "pillar": pillar,
+                    "pillar_label": PILLAR_NAMES.get(pillar, pillar) if pillar else None,
+                    "pillar_fallback_reason": pillar_fallback_reason,
+                    "pillar_fallback_reason_label": (
+                        PILLAR_FALLBACK_REASONS.get(
+                            pillar_fallback_reason, pillar_fallback_reason
+                        )
+                        if pillar_fallback_reason
+                        else None
+                    ),
+                    "curriculum_id": curriculum_id,
+                }
+            )
     else:
         audit_data = {
             "report_date": report_date,
@@ -629,6 +669,9 @@ Sidecarの日次チェックは実行済みです。正常な日も省略せず�
     その理由（`format_fallback_reason_label`）を必ず報告してください。
     「設定が無視されたのではなく、条件を満たすテーマがなかったための正常な安全設計（フォールバック挙動）である」ことが
     ユーザーに明確に伝わるように説明してください。
+  - ストック版で `scheduled_pillar` と `pillar` が異なる場合（または `pillar_fallback_reason` がある場合）も、
+    予定していた柱（`scheduled_pillar_label`）から実績の柱（`pillar_label`）へフォールバックした事実と
+    その理由（`pillar_fallback_reason_label`）を必ず報告し、カリキュラムID（`curriculum_id`）があれば添えてください。
 - 問題がある場合は、重大度、分類、タイムスタンプを示してください。
 - `degradations` が空でない場合は「配信を優先した判断」という見出しを必ず設け、各項目について
   どの検査か(stage_label)、何が起きたか(reason_label)、どう対処したか(action_label)を1件ずつ書いてください。
