@@ -10,6 +10,15 @@
     <itunes:category text="Technology"/>
     <itunes:image href="https://hachimarua.github.io/ai-podcast/cover.png"/>
     <item>
+      <title>普遍基礎の再解釈｜JSONの裏側にある設計思想：AI時代に効くシリアライゼーションの基礎</title>
+      <description>普遍基礎の再解釈（6〜8分）｜テーマ: JSONの裏側にある設計思想：AI時代に効くシリアライゼーションの基礎</description>
+      <pubDate>Wed, 16 Dec 2026 11:52:48 +0900</pubDate>
+      <enclosure url="https://hachimarua.github.io/ai-podcast/episodes/podcast_20261216_115248.mp3" length="2648948" type="audio/mpeg"/>
+      <guid isPermaLink="false">podcast_20261216_115248.mp3</guid>
+      <itunes:author>Antigravity Agent</itunes:author>
+      <itunes:duration>06:01</itunes:duration>
+    </item>
+    <item>
       <title>AI統括ナレッジ｜見かけのグリーンを防ぐAI時代の回帰テスト設計</title>
       <description>AI統括ナレッジ（6〜8分）｜テーマ: 見かけのグリーンを防ぐAI時代の回帰テスト設計</description>
       <pubDate>Mon, 14 Dec 2026 04:17:51 +0900</pubDate>
