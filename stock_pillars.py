@@ -10,10 +10,29 @@ from pathlib import Path
 from typing import Any
 
 from episode_formats import JST
-from episode_history import TOPIC_SIMILARITY_THRESHOLD, max_topic_similarity
+from episode_history import (
+    TOPIC_SIMILARITY_THRESHOLD,
+    max_topic_similarity,
+    normalize_script,
+)
 
 
 CURRICULUM_PATH = Path(__file__).resolve().parent / "config" / "orchestrator_curriculum.json"
+STOCK_HISTORY_WINDOW = 12
+
+# Cross-pillar bilingual concept synonyms used to prevent near-duplicate themes
+# across Pillar 1 (orchestrator) and Pillar 3 (fundamentals) — e.g. a Pillar 3
+# "Fail-Open/Fail-Closed" episode followed by Pillar 1 orch-03.
+CONCEPT_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("fail_closed", ("failclosed", "failopen", "フェイルクローズ", "フェイルオープン", "失敗設計", "握りつぶし")),
+    ("idempotency", ("idempotency", "idempotent", "冪等", "二重実行", "二重起動", "再実行安全")),
+    ("secrets_auth", ("最小権限", "認証情報", "keychain", "キーチェーン", "鍵管理", "シークレット", "secret")),
+    ("source_of_truth", ("正本", "ドリフト", "sourceoftruth", "singletruth")),
+    ("queue_fifo", ("キュー", "queue", "fifo", "ファイフォ")),
+    ("circuit_breaker", ("サーキットブレーカー", "circuitbreaker", "実行上限", "無限ループ")),
+    ("prompt_injection", ("プロンプトインジェクション", "promptinjection", "非信頼データ")),
+    ("rollback", ("ロールバック", "rollback", "すぐ戻せる")),
+)
 
 PILLARS = ("orchestrator", "adopted_tech", "fundamentals")
 PILLAR_LABELS = {
@@ -175,6 +194,62 @@ def load_all_published_manifests(manifests_dir: str | Path) -> list[dict[str, An
     return manifests
 
 
+def extract_concept_tags(text: str) -> set[str]:
+    """Extract normalized cross-pillar concept tags from Japanese/English text."""
+    normalized = normalize_script(text or "")
+    if not normalized:
+        return set()
+    tags: set[str] = set()
+    for tag, aliases in CONCEPT_GROUPS:
+        if any(alias in normalized for alias in aliases):
+            tags.add(tag)
+    return tags
+
+
+def concept_overlaps_recent(
+    candidate_text: str,
+    recent_manifests: list[dict[str, Any]] | None,
+) -> bool:
+    """Return True if candidate_text shares a topic or concept group with recent manifests."""
+    if not candidate_text or not recent_manifests:
+        return False
+    if max_topic_similarity(candidate_text, recent_manifests) >= TOPIC_SIMILARITY_THRESHOLD:
+        return True
+    candidate_tags = extract_concept_tags(candidate_text)
+    if not candidate_tags:
+        return False
+    for manifest in recent_manifests:
+        if not isinstance(manifest, dict):
+            continue
+        manifest_text = " ".join(
+            str(manifest.get(key) or "")
+            for key in ("primary_topic", "public_topic")
+        )
+        if candidate_tags & extract_concept_tags(manifest_text):
+            return True
+    return False
+
+
+def choose_adopted_tech_fallback_pillar(
+    recent_manifests: list[dict[str, Any]] | None,
+) -> str:
+    """Choose a balanced fallback pillar when adopted_tech stock is empty.
+
+    If the most recent published stock episode was already Pillar 1 (orchestrator),
+    prefer Pillar 3 (fundamentals) so Monday and Wednesday do not become back-to-back
+    orchestrator broadcasts. Otherwise fall back to orchestrator.
+    """
+    for manifest in recent_manifests or []:
+        if not isinstance(manifest, dict):
+            continue
+        if manifest.get("publish_status", "published") != "published":
+            continue
+        pillar = extract_manifest_pillar(manifest)
+        if pillar is not None:
+            return "fundamentals" if pillar == "orchestrator" else "orchestrator"
+    return "orchestrator"
+
+
 def select_curriculum_topic(
     curriculum: list[CurriculumTopic],
     all_manifests: list[dict[str, Any]],
@@ -197,23 +272,47 @@ def select_curriculum_topic(
         if cid in usage_counts:
             usage_counts[cid] += 1
 
+    domain_by_id = {topic.id: topic.domain for topic in curriculum}
     recent_manifests = recent_manifests or []
     recent_ids = {
         cid
         for manifest in recent_manifests
         if (cid := extract_manifest_curriculum_id(manifest))
     }
+    last_orchestrator_domain: str | None = None
+    for manifest in recent_manifests:
+        cid = extract_manifest_curriculum_id(manifest)
+        if cid and cid in domain_by_id:
+            last_orchestrator_domain = domain_by_id[cid]
+            break
 
-    def sort_key(pair: tuple[int, CurriculumTopic]) -> tuple[int, int, int, int]:
+    def sort_key(pair: tuple[int, CurriculumTopic]) -> tuple[int, int, int, int, int]:
         index, topic = pair
         used_recently = 1 if topic.id in recent_ids else 0
+        topic_search_text = " ".join(
+            [topic.title, topic.core_question, *topic.key_points, *topic.keywords]
+        )
         similar_recently = (
             1
-            if max_topic_similarity(topic.title, recent_manifests)
-            >= TOPIC_SIMILARITY_THRESHOLD
+            if (
+                max_topic_similarity(topic.title, recent_manifests)
+                >= TOPIC_SIMILARITY_THRESHOLD
+                or concept_overlaps_recent(topic_search_text, recent_manifests)
+            )
             else 0
         )
-        return (usage_counts[topic.id], used_recently, similar_recently, index)
+        same_domain_as_last = (
+            1
+            if last_orchestrator_domain and topic.domain == last_orchestrator_domain
+            else 0
+        )
+        return (
+            usage_counts[topic.id],
+            used_recently,
+            similar_recently,
+            same_domain_as_last,
+            index,
+        )
 
     _, chosen = min(enumerate(curriculum), key=sort_key)
     return chosen

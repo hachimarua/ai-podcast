@@ -59,13 +59,30 @@ def archive_today_podcast(now=None):
     os.makedirs(episodes_path, exist_ok=True)
     
     # 日本時間 (JST) で日付付きのファイル名を作成 (例: episodes/podcast_20260619_073000.mp3)
-    # 同日分が既に存在する場合はそのファイルを置き換え、再実行でエピソードを増やさない。
+    # 同日分の公開済みエピソードが存在する場合はそのファイルを置き換え、再実行で増やさない。
+    # ただし取り下げ済み (withdrawn 等) のエピソードは履歴として残し、新しいタイムスタンプと
+    # 新しいRSS GUIDで再配信できるようにする。
     JST = timezone(timedelta(hours=9))
     now = now or datetime.now(JST)
     date_prefix = now.strftime("%Y%m%d")
+    manifests_dir = os.path.join(base_dir, "episode_manifests")
     existing_today = sorted(glob.glob(os.path.join(episodes_path, f"podcast_{date_prefix}_*.mp3")))
-    if existing_today:
-        dest_path = existing_today[-1]
+    published_today = []
+    for candidate in existing_today:
+        ep_id = os.path.splitext(os.path.basename(candidate))[0]
+        manifest_path = os.path.join(manifests_dir, f"{ep_id}.json")
+        if os.path.exists(manifest_path):
+            try:
+                with open(manifest_path, "r", encoding="utf-8") as handle:
+                    data = json.load(handle)
+                if isinstance(data, dict) and data.get("publish_status", "published") != "published":
+                    continue
+            except (OSError, json.JSONDecodeError):
+                pass
+        published_today.append(candidate)
+
+    if published_today:
+        dest_path = published_today[-1]
         dest_filename = os.path.basename(dest_path)
         print(f"Replacing existing episode for {date_prefix}: {dest_filename}")
     else:

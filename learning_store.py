@@ -26,6 +26,7 @@ from episode_history import (
     stable_term_key,
 )
 from notion_helper import normalize_term_category
+from stock_pillars import concept_overlaps_recent
 
 
 REPO_NAME_PATTERN = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
@@ -447,6 +448,7 @@ def select_cloud_terms_for_review(
             and not recently_reviewed(term.get("last_reviewed"), today=today, days=3)
             and max_topic_similarity(term.get("name", ""), recent_manifests)
             < TOPIC_SIMILARITY_THRESHOLD
+            and not concept_overlaps_recent(term.get("name", ""), recent_manifests)
         ]
         candidates.sort(
             key=lambda term: (
