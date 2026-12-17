@@ -2,7 +2,7 @@
 
 Apple WatchのSiriから起動する3本のショートカット向けに、`new` / `known` / `tried`だけを受け付ける専用Cloudflare Workerです。凪など他プロジェクトのWorker・D1とは共有しません。生成AI APIは使用しません。
 
-本番URL: `https://ai-radio-feedback.hachiotsssg.workers.dev`
+本番URL: `https://ai-radio-feedback.<your-subdomain>.workers.dev`
 
 ## API
 
@@ -50,7 +50,7 @@ Apple WatchのSiriから起動する3本のショートカット向けに、`new
 
 3本とも次の順序にします。違いはURL末尾だけです。
 
-1. 「URL」に`https://ai-radio-feedback.hachiotsssg.workers.dev/v1/reactions/<reaction>`を設定
+1. 「URL」に`https://ai-radio-feedback.<your-subdomain>.workers.dev/v1/reactions/<reaction>`を設定
 2. 「URLの内容を取得」をPOSTにし、Header `Authorization: Bearer <専用トークン>`を設定
 3. 返された確認文を「テキストを読み上げる」へ渡す
 
