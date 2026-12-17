@@ -438,7 +438,7 @@ Apple公式ではショートカット名をSiriへ言って起動する。一�
 - ユーザーがApple WatchのSiriへ「AIラジオ 初耳」と話したところ、「すみません、私には理解できません」と返った。
 - 当初はMacのiCloud同期済みショートカットが0件だったが、現在は `AIラジオ 初耳 / 知ってた / 試した` の3名称を `shortcuts list`で確認済み。
 - 2026-07-15の番組への反応は `初耳` だったが、受付先がないためデータとしては未保存。この会話上の報告だけを根拠とし、後から自動データへ捏造して追加しない。
-- `https://ai-radio-feedback.hachiotsssg.workers.dev` と専用D1 `ai-radio-feedback`を作成し、migration、Bearer認証、ローカル統合試験、本番非破壊疎通まで完了した。本番D1は0件で、会話上の`初耳`や試験反応を後付けしていない。
+- `https://ai-radio-feedback.<your-subdomain>.workers.dev` と専用D1 `ai-radio-feedback`を作成し、migration、Bearer認証、ローカル統合試験、本番非破壊疎通まで完了した。本番D1は0件で、会話上の`初耳`や試験反応を後付けしていない。
 - macOSの補助アクセスをユーザー許可後、Shortcutsアプリで3本を作成した。各ショートカットは専用URL、POST、Bearer認証、短い確認文の読み上げで構成する。
 - Mac実行で`new / known / tried`の3種と`tried`→直近`new`の紐付けを本番D1で確認した。試験4件は削除し、本番D1を0件へ戻した。
 - 2026-07-15の会話上の`初耳`は後付け登録していない。残る作業はApple Watchへの同期確認とSiri実機試験。

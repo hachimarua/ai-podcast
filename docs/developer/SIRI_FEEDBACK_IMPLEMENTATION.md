@@ -46,7 +46,7 @@
 
 ## 2026-07-15 本番反映結果
 
-- Worker: `https://ai-radio-feedback.hachiotsssg.workers.dev`
+- Worker: `https://ai-radio-feedback.<your-subdomain>.workers.dev`
 - D1: `ai-radio-feedback`（APAC、他プロジェクトと分離）
 - migration `0001_create_reactions.sql`: remote適用成功
 - `GET /health`: 200
