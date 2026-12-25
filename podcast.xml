@@ -10,6 +10,15 @@
     <itunes:category text="Technology"/>
     <itunes:image href="https://hachimarua.github.io/ai-podcast/cover.png"/>
     <item>
+      <title>普遍基礎の再解釈｜ランディングページの再解釈：AI時代に効く「迷わせない一本道」の設計</title>
+      <description>普遍基礎の再解釈（6〜8分）｜テーマ: ランディングページの再解釈：AI時代に効く「迷わせない一本道」の設計</description>
+      <pubDate>Sat, 26 Dec 2026 04:17:50 +0900</pubDate>
+      <enclosure url="https://hachimarua.github.io/ai-podcast/episodes/podcast_20261226_041750.mp3" length="2621084" type="audio/mpeg"/>
+      <guid isPermaLink="false">podcast_20261226_041750.mp3</guid>
+      <itunes:author>Antigravity Agent</itunes:author>
+      <itunes:duration>06:05</itunes:duration>
+    </item>
+    <item>
       <title>導入技術解説｜AIツールと自動更新の版競合調停：履歴保持型パッチ適用の仕組み</title>
       <description>導入技術解説（6〜8分）｜テーマ: AIツールと自動更新の版競合調停：履歴保持型パッチ適用の仕組み</description>
       <pubDate>Wed, 23 Dec 2026 04:17:54 +0900</pubDate>
