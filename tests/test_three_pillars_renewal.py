@@ -404,15 +404,16 @@ class ScheduleAndNotifierWeeklyTests(unittest.TestCase):
         self.assertIn("- cron: '27 19 * * 0,2,5'", workflow)
         self.assertIn('PODCAST_EPISODE_FORMAT: "stock"', workflow)
         self.assertIn('GEMINI_MODEL_NAME: "gemini-4-neon"', workflow)
-        self.assertIn('GEMINI_AUDIO_QA_MODEL: "gemini-3.8-flash"', workflow)
+        self.assertIn('GEMINI_AUDIO_QA_MODEL: "gemini-helium"', workflow)
         self.assertIn("--enforce-schedule-weekdays", workflow)
         self.assertIn("LEARNING_SOURCE_REPO: ${{ secrets.LEARNING_SOURCE_REPO }}", workflow)
         self.assertIn("LEARNING_SOURCE_TOKEN: ${{ secrets.LEARNING_SOURCE_TOKEN }}", workflow)
         self.assertNotIn("process_inbox.py", workflow)
         self.assertNotIn("NOTION_API_KEY", workflow)
         self.assertEqual(gemini_models.DEFAULT_SCRIPT_GEMINI_MODEL, "gemini-4-neon")
-        self.assertEqual(gemini_models.DEFAULT_GEMINI_MODEL, "gemini-3.8-flash")
+        self.assertEqual(gemini_models.DEFAULT_GEMINI_MODEL, "gemini-helium")
         self.assertFalse(gemini_models.uses_legacy_sampling_parameters("gemini-4-neon"))
+        self.assertFalse(gemini_models.uses_legacy_sampling_parameters("gemini-helium"))
 
 
 class StockPipelineIntegrationTests(unittest.TestCase):

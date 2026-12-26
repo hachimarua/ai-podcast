@@ -104,8 +104,8 @@ jobs:
       if: steps.check_idempotency.outputs.skip != 'true'
       env:
         GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        # 音声監査は台本生成と分離したGemini 3.6 Flashで実行する。
-        GEMINI_AUDIO_QA_MODEL: "gemini-3.8-flash"
+        # 音声監査は台本生成と分離した Gemini Helium で実行する。
+        GEMINI_AUDIO_QA_MODEL: "gemini-helium"
       run: |
         manifest_count=$(find episode_manifests -maxdepth 1 -name '*.json' | wc -l | tr -d ' ')
         if [ "$manifest_count" -eq 0 ]; then
@@ -124,14 +124,14 @@ jobs:
         BGM_VOLUME: "0.30"
         ALLOW_MOCK_DATA: "false"
         # 台本の初回生成と品質ゲート後の作り直しは Gemini 4 Neon を使う（週3回ストック番組）。
-        # Inbox分類・音声監査（シャドーQA）は引き続き Gemini 3.8 Flash を使う。
+        # Inbox分類・音声監査（シャドーQA）は Gemini Helium を使う。
         SCRIPT_PROVIDER: "gemini"
         PODCAST_EPISODE_FORMAT: "stock"
         PODCAST_PILLAR: ${{ github.event_name == 'workflow_dispatch' && inputs.pillar || 'auto' }}
         # 記事本文を取りに行く（柱①で参考実例を任意添えする際にも利用）。
         ARTICLE_TEXT_FETCH: "on"
         GEMINI_MODEL_NAME: "gemini-4-neon"
-        GEMINI_AUDIO_QA_MODEL: "gemini-3.8-flash"
+        GEMINI_AUDIO_QA_MODEL: "gemini-helium"
         PHASE10_TRIAL_MODE: ${{ github.event_name == 'workflow_dispatch' && (inputs.phase10_trial == true || inputs.weekly_lab_trial == true) }}
         PHASE10_TRIAL_ANCHOR: ${{ inputs.phase10_trial == true && 'ai_agents' || '' }}
       run: |
@@ -150,7 +150,7 @@ jobs:
       if: ${{ (steps.check_idempotency.outputs.skip != 'true') && (github.event_name == 'workflow_dispatch' && inputs.qa_existing_only == true) }}
       env:
         GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        GEMINI_AUDIO_QA_MODEL: "gemini-3.8-flash"
+        GEMINI_AUDIO_QA_MODEL: "gemini-helium"
       run: |
         latest_audio=$(find episodes -maxdepth 1 -name 'podcast_*.mp3' | sort | tail -1)
         episode_id=$(basename "$latest_audio" .mp3)
