@@ -213,7 +213,7 @@ class SarashinaProviderChainTests(unittest.TestCase):
                 sarashina.assert_not_called()
                 openai.assert_not_called()
                 self.assertEqual(text, "アミ：Geminiの台本")
-                self.assertEqual(client.models.generate_content.call_args.kwargs["model"], "gemini-3.8-flash")
+                self.assertEqual(client.models.generate_content.call_args.kwargs["model"], "gemini-helium")
                 self.assertEqual(summary["provider"], "gemini")
                 self.assertEqual(summary["calls"][0]["purpose"], "initial" if not flags else "repair")
 

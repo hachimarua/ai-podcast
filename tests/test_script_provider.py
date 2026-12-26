@@ -493,7 +493,7 @@ class WorkflowScriptProviderGuardTests(unittest.TestCase):
 
         self.assertIn('SCRIPT_PROVIDER: "gemini"', pipeline_step)
         self.assertIn('GEMINI_MODEL_NAME: "gemini-4-neon"', pipeline_step)
-        self.assertIn('GEMINI_AUDIO_QA_MODEL: "gemini-3.8-flash"', pipeline_step)
+        self.assertIn('GEMINI_AUDIO_QA_MODEL: "gemini-helium"', pipeline_step)
 
 
 if __name__ == "__main__":
