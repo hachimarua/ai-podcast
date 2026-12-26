@@ -245,7 +245,8 @@ class StockPromptAndRssTests(unittest.TestCase):
         spec = episode_formats.load_episode_formats().formats["stock"]
         sys_inst = script_generator.build_system_instruction("stock", spec, pillar="orchestrator")
         self.assertIn("タイトル表記とセリフ読み上げ表記の分離", sys_inst)
-        self.assertIn("4幕構成テンプレート", sys_inst)
+        self.assertIn("出演キャラクターと視点対立", sys_inst)
+        self.assertIn("事故ケーススタディ型", sys_inst)
 
         topics = stock_pillars.load_orchestrator_curriculum()
         prompt = script_generator.build_prompt_content(

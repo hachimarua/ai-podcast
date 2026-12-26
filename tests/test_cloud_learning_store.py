@@ -286,6 +286,7 @@ class CloudStorePipelineIntegrationTests(unittest.TestCase):
                 patch.object(pipeline_main, "__file__", str(root / "main.py")),
                 patch.object(pipeline_main, "datetime", FixedDateTime),
                 patch.object(learning_store, "request_bytes", return_value=tar_bytes),
+                patch.object(pipeline_main, "collect_latest_news", return_value=[]),
                 patch.object(pipeline_main, "generate_radio_script", return_value=_sample_stock_script("Fail-OpenとFail-Closed")),
                 patch.object(pipeline_main, "synthesize_podcast", new=AsyncMock(side_effect=fake_synth)),
                 patch.object(pipeline_main, "require_audio_quality", return_value=audio_ok),

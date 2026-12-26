@@ -340,3 +340,55 @@ def pick_supporting_news(
             scored.append((hits * 10 + official_bonus, -index, item))
     scored.sort(reverse=True)
     return [entry[2] for entry in scored[:max_items]]
+
+
+_RESEARCH_ONLY_SOURCE_MARKERS = ("arxiv", "papers with code", "paper")
+_RESEARCH_ONLY_TITLE_MARKERS = (
+    "arxiv",
+    "preprint",
+    "benchmark paper",
+    "論文",
+    "サーベイ論文",
+)
+
+
+def _is_research_only_news(item: dict[str, Any]) -> bool:
+    if str(item.get("lane") or "").strip().lower() == "research":
+        return True
+    if str(item.get("evidence_role") or "").strip().lower() == "research":
+        return True
+    source = str(item.get("source") or "").lower()
+    title = str(item.get("title") or "").lower()
+    if any(marker in source for marker in _RESEARCH_ONLY_SOURCE_MARKERS):
+        return True
+    if any(marker in title for marker in _RESEARCH_ONLY_TITLE_MARKERS):
+        return True
+    return False
+
+
+def pick_practical_news(
+    news_items: list[dict[str, Any]],
+    *,
+    keywords: tuple[str, ...] | list[str] = (),
+    max_items: int = 1,
+) -> list[dict[str, Any]]:
+    """Pick up to ``max_items`` practical, immediately usable AI news articles.
+
+    Excludes research papers / preprints so broadcasts stay grounded in
+    actionable developer workflows and concrete use cases.
+    """
+    if not news_items or max_items <= 0:
+        return []
+    lowered_keywords = [kw.strip().lower() for kw in keywords if kw and kw.strip()]
+    scored: list[tuple[int, int, dict[str, Any]]] = []
+    for index, item in enumerate(news_items):
+        if _is_research_only_news(item):
+            continue
+        haystack = f"{item.get('title', '')}\n{item.get('content', '')[:1500]}".lower()
+        hits = sum(1 for kw in lowered_keywords if kw in haystack) if lowered_keywords else 0
+        official_bonus = 4 if item.get("evidence_role") == "official" else 0
+        japan_bonus = 2 if item.get("lane") == "japan" else 0
+        score = hits * 10 + official_bonus + japan_bonus
+        scored.append((score, -index, item))
+    scored.sort(reverse=True)
+    return [entry[2] for entry in scored[:max_items]]

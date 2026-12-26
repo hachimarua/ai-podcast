@@ -76,6 +76,7 @@ from stock_pillars import (
     extract_manifest_pillar,
     load_all_published_manifests,
     load_orchestrator_curriculum,
+    pick_practical_news,
     pick_supporting_news,
     resolve_pillar,
     select_curriculum_topic,
@@ -334,27 +335,33 @@ async def async_main():
                 preferred_curriculum_id=extract_manifest_curriculum_id(existing_today),
             )
             print(f"【本日のカリキュラムテーマ】: [{curriculum_topic.id}] {curriculum_topic.title}")
-            print("\n[Step 2] 参考実例として公式・信頼ソースを任意取得しています（失敗しても続行）...")
-            try:
-                collected = collect_latest_news(
-                    max_entries_per_feed=3,
-                    episode_format="daily",
-                )
-                all_news, _ = exclude_recent_news(collected, history_manifests)
-                broadcast_news = pick_supporting_news(
-                    curriculum_topic.keywords,
-                    all_news,
-                    max_items=format_spec.max_news_items,
-                )
-            except Exception as exc:
-                print(f"[Info] 参考実例の取得をスキップし、カリキュラム単独で構成します ({type(exc).__name__})。")
-                broadcast_news = []
-            if broadcast_news:
-                print(f" -> 参考実例を1件添えます: [{broadcast_news[0]['source']}] {broadcast_news[0]['title']}")
-            else:
-                print(" -> 該当する参考実例なし。カリキュラム単独で深く解説します。")
         else:
             print(f"【本日の主役テーマ（{PILLAR_LABELS[pillar]}）】: {selected_terms[0]['name']}")
+
+        print("\n[Step 2] 実用AIニュースを任意取得しています（研究論文は除外・失敗しても続行）...")
+        try:
+            collected = collect_latest_news(
+                max_entries_per_feed=3,
+                episode_format="daily",
+            )
+            all_news, _ = exclude_recent_news(collected, history_manifests)
+            news_keywords = (
+                curriculum_topic.keywords
+                if curriculum_topic is not None
+                else ([selected_terms[0].get("name", "")] if selected_terms else ())
+            )
+            broadcast_news = pick_practical_news(
+                all_news,
+                keywords=news_keywords,
+                max_items=format_spec.max_news_items,
+            )
+        except Exception as exc:
+            print(f"[Info] 実用ニュースの取得をスキップし、本編テーマ単独で構成します ({type(exc).__name__})。")
+            broadcast_news = []
+        if broadcast_news:
+            print(f" -> 実用ニュースを1件添えます: [{broadcast_news[0]['source']}] {broadcast_news[0]['title']}")
+        else:
+            print(" -> 該当する実用ニュースなし。本編テーマ単独で深く議論します。")
 
         selected_matched = []
         selected_general = list(broadcast_news)
@@ -724,7 +731,8 @@ async def async_main():
     print(f"台本を保存しました: {script_path}")
     
     # 5. 音声合成 (TTS) による対話音声の生成
-    print("\n[Step 5] Edge TTSを使用して対話型音声ファイル(MP3)を合成しています...")
+    tts_provider_label = os.getenv("TTS_PROVIDER", "gemini").strip().lower()
+    print(f"\n[Step 5] TTS ({tts_provider_label}) を使用して対話型音声ファイル(MP3)を合成しています...")
     output_mp3_path = (
         str(trial_artifacts["audio"])
         if trial_mode
