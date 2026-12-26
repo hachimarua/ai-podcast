@@ -1,11 +1,14 @@
 import os
 import re
+import json
+import base64
 import asyncio
 import edge_tts
 import random
 import subprocess
 import shutil
 import urllib.request
+import urllib.error
 import time
 import tempfile
 from mutagen.mp3 import MP3
@@ -41,6 +44,30 @@ VOICE_MAP = {
     "ケンジ": "ja-JP-KeitaNeural",   # 男性ボイス
     "アミ": "ja-JP-NanamiNeural"     # 女性ボイス
 }
+
+# Gemini 3.8 Flash TTS（Interactions API 2人対話ネイティブ合成）設定
+GEMINI_INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
+GEMINI_TTS_MODEL = "gemini-3.8-flash-tts"
+GEMINI_TTS_CHUNK_MAX_CHARS = 1100
+GEMINI_VOICE_MAP = {
+    "ケンジ": "Orus",
+    "アミ": "Aoede",
+}
+GEMINI_SPEAKER_STYLES = {
+    "ケンジ": (
+        "Warm, enthusiastic Japanese male tech practitioner who loves trying new tools quickly, "
+        "speaks naturally in a lively morning radio conversation."
+    ),
+    "アミ": (
+        "Clear, sharp Japanese female tech practitioner who plays the pragmatic skeptic, "
+        "asks pointed questions with a friendly smile, speaks naturally in a lively morning radio conversation."
+    ),
+}
+# 臨床Podcastで検証済みの静的サ行抑制EQ＋ラウドネス正規化（Gemini 3.8 Flash TTS の6〜10kHz刺さり対策）
+GEMINI_VOICE_EQ_FILTER = (
+    "highpass=f=80,lowshelf=f=200:g=-3,highshelf=f=5500:g=-7:t=q:w=0.7,"
+    "lowpass=f=8000:p=2,lowpass=f=8000:p=2,loudnorm=I=-16:LRA=11:TP=-2"
+)
 
 TTS_RETRY_DELAYS_SECONDS = (3, 7, 15)
 
@@ -183,9 +210,8 @@ def mix_bgm(speech_mp3_path, output_mp3_path):
     print(f"使用するBGM: {os.path.basename(chosen_bgm)}")
     
     try:
-        # 1. 音声（台本）の長さを取得
-        audio = MP3(speech_mp3_path)
-        duration = audio.info.length
+        # 1. 音声（台本）の長さを取得（MP3・WAV双方に対応）
+        duration = _get_audio_duration(speech_mp3_path)
         print(f"合成音声の長さ: {duration:.2f} 秒")
         
         # 2. フェードイン・フェードアウトの計算
@@ -444,6 +470,251 @@ def concatenate_mp3_files(input_paths, output_path):
         return False
     return os.path.isfile(output_path) and os.path.getsize(output_path) > 0
 
+def _get_audio_duration(audio_path):
+    """MP3・WAV などの音声尺（秒）を取得する。"""
+    try:
+        probe = subprocess.run(
+            [
+                "ffprobe", "-v", "error",
+                "-show_entries", "format=duration",
+                "-of", "default=noprint_wrappers=1:nokey=1",
+                audio_path,
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=30,
+            check=True,
+        )
+        return float(probe.stdout.strip())
+    except Exception:
+        audio = MP3(audio_path)
+        return float(audio.info.length)
+
+
+def split_turns_into_chunks(parsed_lines, max_chars=GEMINI_TTS_CHUNK_MAX_CHARS):
+    """Gemini TTS の長文合成による声入れ替わりを防ぐため、2〜3分単位のチャンクへ分割する。"""
+    chunks = []
+    current = []
+    cur_len = 0
+    for speaker, text in parsed_lines:
+        if current and cur_len + len(text) > max_chars:
+            chunks.append(current)
+            current = []
+            cur_len = 0
+        current.append((speaker, text))
+        cur_len += len(text)
+    if current:
+        chunks.append(current)
+    return chunks
+
+
+def _extract_gemini_tts_audio_b64(response_payload):
+    if not isinstance(response_payload, dict):
+        return None
+    output_audio = response_payload.get("output_audio")
+    if isinstance(output_audio, dict) and output_audio.get("data"):
+        return output_audio.get("data")
+    for step in response_payload.get("steps") or []:
+        if not isinstance(step, dict):
+            continue
+        for item in step.get("content") or []:
+            if isinstance(item, dict) and item.get("data"):
+                return item.get("data")
+    return None
+
+
+def synthesize_gemini_tts_chunk(turns, output_wav_path, api_key, *, timeout=240):
+    """Gemini 3.8 Flash TTS (Interactions API) で1チャンク分の2人対話音声を合成する。"""
+    content_items = []
+    unique_speakers = []
+    for speaker, text in turns:
+        if speaker not in unique_speakers:
+            unique_speakers.append(speaker)
+        spoken = apply_pronunciation_dict(text.strip())
+        if not spoken:
+            continue
+        if not spoken.endswith(("。", "！", "？", "!", "?")):
+            spoken += "。"
+        content_items.append(
+            {
+                "type": "text",
+                "text": spoken,
+                "annotations": [
+                    {
+                        "type": "speech_metadata",
+                        "speaker": speaker,
+                        "style": GEMINI_SPEAKER_STYLES.get(speaker, GEMINI_SPEAKER_STYLES["ケンジ"]),
+                    }
+                ],
+            }
+        )
+
+    if not content_items:
+        return False
+
+    if len(unique_speakers) > 1:
+        speech_config = {
+            "speakers": [
+                {"speaker": spk, "voice": GEMINI_VOICE_MAP.get(spk, "Orus")}
+                for spk in unique_speakers
+            ]
+        }
+    else:
+        spk = unique_speakers[0]
+        speech_config = [{"voice": GEMINI_VOICE_MAP.get(spk, "Orus")}]
+
+    payload = {
+        "model": os.getenv("GEMINI_TTS_MODEL", GEMINI_TTS_MODEL).strip() or GEMINI_TTS_MODEL,
+        "input": [{"type": "user_input", "content": content_items}],
+        "response_format": {"type": "audio"},
+        "generation_config": {"speech_config": speech_config},
+    }
+    data_bytes = json.dumps(payload).encode("utf-8")
+
+    for attempt in range(1, len(TTS_RETRY_DELAYS_SECONDS) + 2):
+        req = urllib.request.Request(
+            GEMINI_INTERACTIONS_URL,
+            data=data_bytes,
+            headers={
+                "x-goog-api-key": api_key,
+                "Content-Type": "application/json",
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                res = json.loads(resp.read().decode("utf-8"))
+            audio_b64 = _extract_gemini_tts_audio_b64(res)
+            if not audio_b64:
+                raise RuntimeError("Gemini TTS returned empty audio payload")
+            with open(output_wav_path, "wb") as handle:
+                handle.write(base64.b64decode(audio_b64))
+            return os.path.isfile(output_wav_path) and os.path.getsize(output_wav_path) > 0
+        except urllib.error.HTTPError as exc:
+            transient = exc.code in (429, 500, 502, 503, 504)
+            if attempt > len(TTS_RETRY_DELAYS_SECONDS) or not transient:
+                raise
+            delay = TTS_RETRY_DELAYS_SECONDS[attempt - 1]
+            print(
+                f"[Gemini TTS Retry] 一時エラー (HTTP {exc.code}) のため {delay} 秒後に再試行します "
+                f"({attempt}/{len(TTS_RETRY_DELAYS_SECONDS)})"
+            )
+            time.sleep(delay)
+        except Exception as exc:
+            if attempt > len(TTS_RETRY_DELAYS_SECONDS) or not _is_transient_tts_error(exc):
+                raise
+            delay = TTS_RETRY_DELAYS_SECONDS[attempt - 1]
+            print(
+                f"[Gemini TTS Retry] 通信エラーのため {delay} 秒後に再試行します "
+                f"({attempt}/{len(TTS_RETRY_DELAYS_SECONDS)}): {exc}"
+            )
+            time.sleep(delay)
+    return False
+
+
+def _apply_gemini_voice_eq(input_wav_path, output_wav_path):
+    """Gemini TTS のサ行の刺さりを抑え、音量を -16 LUFS 基準へ整える。"""
+    result = subprocess.run(
+        [
+            "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+            "-i", input_wav_path,
+            "-af", GEMINI_VOICE_EQ_FILTER,
+            output_wav_path,
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        timeout=120,
+    )
+    if result.returncode != 0:
+        print(f"[Error] FFmpeg EQ failed: {result.stderr[-1000:]}")
+        return False
+    return os.path.isfile(output_wav_path) and os.path.getsize(output_wav_path) > 0
+
+
+def _synthesize_with_gemini_tts(parsed_lines, output_mp3_path, api_key):
+    """Gemini 3.8 Flash TTS（チャンク分割＋サ行EQ＋現行BGM）で MP3 を生成する。"""
+    chunks = split_turns_into_chunks(parsed_lines)
+    print(f"Gemini TTS ({GEMINI_TTS_MODEL}) で {len(chunks)} チャンクに分割合成します...")
+    with tempfile.TemporaryDirectory(prefix="podcast-gemini-tts-") as temp_dir:
+        chunk_wavs = []
+        for idx, chunk in enumerate(chunks, 1):
+            wav_path = os.path.join(temp_dir, f"chunk_{idx}.wav")
+            print(f" -> Chunk {idx}/{len(chunks)} ({len(chunk)} 発話) を合成中...")
+            ok = synthesize_gemini_tts_chunk(chunk, wav_path, api_key)
+            if not ok:
+                return False
+            chunk_wavs.append(wav_path)
+
+        combined_wav = os.path.join(temp_dir, "speech-combined.wav")
+        if len(chunk_wavs) == 1:
+            shutil.copy2(chunk_wavs[0], combined_wav)
+        elif not concatenate_mp3_files(chunk_wavs, combined_wav):
+            return False
+
+        eq_wav = os.path.join(temp_dir, "speech-eq.wav")
+        if not _apply_gemini_voice_eq(combined_wav, eq_wav):
+            return False
+
+        print("\nBGMミキシング処理を開始します...")
+        mix_success = mix_bgm(eq_wav, output_mp3_path)
+        if not mix_success and output_mp3_path.endswith(".mp3"):
+            # mix_bgm のフォールバックが WAV をコピーした場合は MP3 へ変換する
+            probe = subprocess.run(
+                ["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_name", "-of", "default=noprint_wrappers=1:nokey=1", output_mp3_path],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            if probe.returncode == 0 and probe.stdout.strip() != "mp3":
+                converted = os.path.join(temp_dir, "speech-fallback.mp3")
+                subprocess.run(
+                    ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", eq_wav, "-c:a", "libmp3lame", "-q:a", "4", converted],
+                    check=True,
+                )
+                shutil.copy2(converted, output_mp3_path)
+        print(f"ポッドキャスト音声の生成が完了しました: {output_mp3_path}")
+        return True
+
+
+async def _synthesize_with_edge_tts(parsed_lines, output_mp3_path, speech_rate="+10%"):
+    with tempfile.TemporaryDirectory(prefix="podcast-audio-") as temp_dir:
+        temp_files = []
+        print("Edge TTS で音声の個別生成を開始します...")
+        for idx, (speaker, text) in enumerate(parsed_lines):
+            voice = VOICE_MAP.get(speaker)
+            if not voice:
+                print(f"[Warning] Unknown speaker '{speaker}', skipping.")
+                continue
+
+            temp_line_path = os.path.join(temp_dir, f"line_{idx}.mp3")
+            print(f" -> [{speaker}] を生成中... ({idx+1}/{len(parsed_lines)})")
+            success = await generate_line_audio(
+                text, voice, temp_line_path, speech_rate=speech_rate
+            )
+            if success:
+                temp_files.append(temp_line_path)
+                # 連続リクエストによるレートリミットを予防するため、ごく短い間隔を置く
+                await asyncio.sleep(0.2)
+
+        print("\n音声ファイルの結合処理を行っています...")
+        temp_combined_path = os.path.join(temp_dir, "speech-combined.mp3")
+        if not concatenate_mp3_files(temp_files, temp_combined_path):
+            return False
+
+        print("\nBGMミキシング処理を開始します...")
+        mix_success = mix_bgm(temp_combined_path, output_mp3_path)
+
+        if mix_success:
+            print(f"ポッドキャスト音声の生成が完了しました: {output_mp3_path}")
+            return True
+        print("[Warning] BGMミキシング処理で問題が発生しましたが、音声自体は出力されました。")
+        return True
+
+
+def resolve_tts_provider():
+    provider = os.getenv("TTS_PROVIDER", "gemini").strip().lower()
+    return provider if provider in {"gemini", "edge"} else "gemini"
+
+
 async def synthesize_podcast(script_path, output_mp3_path, speech_rate="+10%"):
     """台本から音声ファイルを生成し、FFmpegで結合してポッドキャストMP3を出力"""
     parsed_lines = parse_script_file(script_path)
@@ -452,42 +723,35 @@ async def synthesize_podcast(script_path, output_mp3_path, speech_rate="+10%"):
         return False
 
     print(f"台本の解析完了: {len(parsed_lines)} 行のセリフが見つかりました。")
-    with tempfile.TemporaryDirectory(prefix="podcast-audio-") as temp_dir:
-        try:
-            temp_files = []
-            print("音声の個別生成を開始します...")
-            for idx, (speaker, text) in enumerate(parsed_lines):
-                voice = VOICE_MAP.get(speaker)
-                if not voice:
-                    print(f"[Warning] Unknown speaker '{speaker}', skipping.")
-                    continue
+    provider = resolve_tts_provider()
+    allow_edge_fallback = os.getenv("TTS_ALLOW_EDGE_FALLBACK", "true").strip().lower() != "false"
 
-                temp_line_path = os.path.join(temp_dir, f"line_{idx}.mp3")
-                print(f" -> [{speaker}] を生成中... ({idx+1}/{len(parsed_lines)})")
-                success = await generate_line_audio(
-                    text, voice, temp_line_path, speech_rate=speech_rate
+    if provider == "gemini":
+        api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
+        if api_key:
+            try:
+                ok = await asyncio.to_thread(
+                    _synthesize_with_gemini_tts, parsed_lines, output_mp3_path, api_key
                 )
-                if success:
-                    temp_files.append(temp_line_path)
-                    # 連続リクエストによるレートリミットを予防するため、ごく短い間隔を置く
-                    await asyncio.sleep(0.2)
+                if ok:
+                    return True
+            except Exception as exc:
+                print(f"[Warning] Gemini TTS 合成に失敗しました ({type(exc).__name__}: {exc})")
+        else:
+            print("[Warning] GEMINI_API_KEY が未設定のため Gemini TTS を使用できません。")
 
-            print("\n音声ファイルの結合処理を行っています...")
-            temp_combined_path = os.path.join(temp_dir, "speech-combined.mp3")
-            if not concatenate_mp3_files(temp_files, temp_combined_path):
-                return False
-
-            print("\nBGMミキシング処理を開始します...")
-            mix_success = mix_bgm(temp_combined_path, output_mp3_path)
-
-            if mix_success:
-                print(f"ポッドキャスト音声の生成が完了しました: {output_mp3_path}")
-                return True
-            print("[Warning] BGMミキシング処理で問題が発生しましたが、音声自体は出力されました。")
-            return True
-        except Exception as e:
-            print(f"[Error] Audio synthesis failed in synthesize_podcast: {e}")
+        if not allow_edge_fallback:
+            print("[Error] Edge TTS フォールバックが無効のため中断します。")
             return False
+        print("[TTS Fallback] Edge TTS へフォールバックして音声合成を続行します。")
+
+    try:
+        return await _synthesize_with_edge_tts(
+            parsed_lines, output_mp3_path, speech_rate=speech_rate
+        )
+    except Exception as e:
+        print(f"[Error] Audio synthesis failed in synthesize_podcast: {e}")
+        return False
 
 if __name__ == "__main__":
     script_dir = os.path.dirname(__file__)

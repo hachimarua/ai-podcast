@@ -195,7 +195,7 @@ QA_PROMPT = """
 - 一方の発話がほぼすべて質問で占められているような不自然な構造があれば、dialogue_naturalness_score を 3 以下にし、category: "speaker" または "format" の問題（severity: warning または critical）として指摘し、requires_human_review を true にしてください。
 
 【その他の音声品質評価】
-- ケンジとアミの音声が明瞭で、話者の切り替えが不自然でないか
+- ケンジ（男性）とアミ（女性）の音声が明瞭で、途中で声が入れ替わったり急に別人の声質へ変わったりしていないか（声の入れ替わりがあれば category: "speaker", severity: "critical", requires_human_review: true にする）
 - 誤読、記号の読み上げ、文の途中切れ、単語やフレーズの吃音・音声ループがないか
 - BGMが声を覆っていないか、急な音量変化やクリッピングがないか
 - 間、テンポ、会話の応酬が通勤中に聞きやすいか
@@ -228,7 +228,7 @@ STOCK_QA_PROMPT = """
 - 一方の発話がほぼすべて質問で占められているような不自然な構造があれば、dialogue_naturalness_score を 3 以下にし、category: "speaker" または "format" の問題（severity: warning または critical）として指摘し、requires_human_review を true にしてください。
 
 【その他の音声品質評価】
-- ケンジとアミの音声が明瞭で、話者の切り替えが不自然でないか
+- ケンジ（男性）とアミ（女性）の音声が明瞭で、途中で声が入れ替わったり急に別人の声質へ変わったりしていないか（声の入れ替わりがあれば category: "speaker", severity: "critical", requires_human_review: true にする）
 - 誤読、記号の読み上げ、文の途中切れ、単語やフレーズの吃音・音声ループがないか
 - BGMが声を覆っていないか、急な音量変化やクリッピングがないか
 - 間、テンポ、会話の応酬が通勤中に聞きやすいか

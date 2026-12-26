@@ -132,6 +132,7 @@ jobs:
         ARTICLE_TEXT_FETCH: "on"
         GEMINI_MODEL_NAME: "gemini-4-neon"
         GEMINI_AUDIO_QA_MODEL: "gemini-helium"
+        TTS_PROVIDER: "gemini"
         PHASE10_TRIAL_MODE: ${{ github.event_name == 'workflow_dispatch' && (inputs.phase10_trial == true || inputs.weekly_lab_trial == true) }}
         PHASE10_TRIAL_ANCHOR: ${{ inputs.phase10_trial == true && 'ai_agents' || '' }}
       run: |
