@@ -1,0 +1,33 @@
+{
+  "broadcast_date": "2026-12-28",
+  "category": "audio_quality",
+  "created_at": "2026-12-27T19:21:13.184112+00:00",
+  "decided_at": null,
+  "decision_reason": null,
+  "episode_id": "podcast_20261228_041748",
+  "evidence": [
+    {
+      "category": "speaker",
+      "evidence": "01:37のケンジと01:50のアミの発話以降、両名の声質とトーンが冒頭から別人のように変化している。",
+      "severity": "critical",
+      "timestamp": "01:37"
+    },
+    {
+      "category": "pronunciation",
+      "evidence": "アミの発話で「落ちることもありはず」と不自然に読み上げている。",
+      "severity": "warning",
+      "timestamp": "01:21"
+    }
+  ],
+  "overall_score": 2,
+  "proposal_id": "qa-podcast_20261228_041748",
+  "safe_auto_apply": false,
+  "schema_version": 1,
+  "severity": "critical",
+  "status": "pending",
+  "suggested_changes": [
+    "チャンク分割時の音声設定を固定し、全編で同一のボイスIDとパラメータを適用する。",
+    "台本の「あります」または「あるはず」を修正し、該当箇所を再生成する。"
+  ],
+  "summary": "内容・対話構成・実務的な判断軸は良好で反復もないが、中盤で話者の声質が大きく変化しており、一箇所の不自然な表現もあるため要確認。"
+}

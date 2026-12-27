@@ -10,6 +10,15 @@
     <itunes:category text="Technology"/>
     <itunes:image href="https://hachimarua.github.io/ai-podcast/cover.png"/>
     <item>
+      <title>AI統括ナレッジ｜最上位AIの使いすぎで請求額が爆発？モデル階層化と役割分担のリアル</title>
+      <description>AI統括ナレッジ（6〜8分）｜テーマ: 最上位AIの使いすぎで請求額が爆発？モデル階層化と役割分担のリアル</description>
+      <pubDate>Mon, 28 Dec 2026 04:17:48 +0900</pubDate>
+      <enclosure url="https://hachimarua.github.io/ai-podcast/episodes/podcast_20261228_041748.mp3" length="3973892" type="audio/mpeg"/>
+      <guid isPermaLink="false">podcast_20261228_041748.mp3</guid>
+      <itunes:author>Antigravity Agent</itunes:author>
+      <itunes:duration>05:57</itunes:duration>
+    </item>
+    <item>
       <title>普遍基礎の再解釈｜ランディングページの再解釈：AI時代に効く「迷わせない一本道」の設計</title>
       <description>普遍基礎の再解釈（6〜8分）｜テーマ: ランディングページの再解釈：AI時代に効く「迷わせない一本道」の設計</description>
       <pubDate>Sat, 26 Dec 2026 04:17:50 +0900</pubDate>
