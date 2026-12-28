@@ -1,0 +1,334 @@
+{
+  "audio_sha256": "7e4d3cdf7c84196b1ec4c9c38ea1bcd3bb68c13dfaade0c376ae0b8ece66562f",
+  "broadcast_date": "2026-12-29",
+  "deterministic_checks": {
+    "article_fetch": {
+      "article_chars_total": 110935,
+      "attempted": 18,
+      "items": [
+        {
+          "article_chars": 2902,
+          "rss_chars": 184,
+          "source": "TechCrunch AI",
+          "status": "used"
+        },
+        {
+          "article_chars": 15955,
+          "rss_chars": 123,
+          "source": "TechCrunch AI",
+          "status": "used"
+        },
+        {
+          "article_chars": 9639,
+          "rss_chars": 185,
+          "source": "TechCrunch AI",
+          "status": "used"
+        },
+        {
+          "article_chars": 4563,
+          "rss_chars": 122,
+          "source": "Google AI Blog",
+          "status": "used"
+        },
+        {
+          "article_chars": 28265,
+          "rss_chars": 139,
+          "source": "Google AI Blog",
+          "status": "used"
+        },
+        {
+          "article_chars": 6257,
+          "rss_chars": 103,
+          "source": "Google AI Blog",
+          "status": "used"
+        },
+        {
+          "article_chars": 5547,
+          "rss_chars": 0,
+          "source": "Hugging Face Blog",
+          "status": "used"
+        },
+        {
+          "article_chars": 9931,
+          "rss_chars": 0,
+          "source": "Hugging Face Blog",
+          "status": "used"
+        },
+        {
+          "article_chars": 16753,
+          "rss_chars": 0,
+          "source": "Hugging Face Blog",
+          "status": "used"
+        },
+        {
+          "article_chars": 0,
+          "rss_chars": 1409,
+          "source": "arXiv cs.AI (Artificial Intelligence)",
+          "status": "body_not_needed"
+        },
+        {
+          "article_chars": 0,
+          "rss_chars": 1793,
+          "source": "arXiv cs.AI (Artificial Intelligence)",
+          "status": "body_not_needed"
+        },
+        {
+          "article_chars": 0,
+          "rss_chars": 1167,
+          "source": "arXiv cs.AI (Artificial Intelligence)",
+          "status": "body_not_needed"
+        },
+        {
+          "article_chars": 2127,
+          "rss_chars": 82,
+          "source": "ITmedia AI+",
+          "status": "used"
+        },
+        {
+          "article_chars": 2703,
+          "rss_chars": 226,
+          "source": "ITmedia AI+",
+          "status": "used"
+        },
+        {
+          "article_chars": 3533,
+          "rss_chars": 104,
+          "source": "ITmedia AI+",
+          "status": "used"
+        },
+        {
+          "article_chars": 942,
+          "rss_chars": 110,
+          "source": "AI Watch",
+          "status": "used"
+        },
+        {
+          "article_chars": 1105,
+          "rss_chars": 136,
+          "source": "AI Watch",
+          "status": "used"
+        },
+        {
+          "article_chars": 713,
+          "rss_chars": 145,
+          "source": "AI Watch",
+          "status": "used"
+        }
+      ],
+      "rss_chars_total": 6028,
+      "status_counts": {},
+      "used_count": 15
+    },
+    "audio_quality": {
+      "duration_headroom_seconds": 122.03,
+      "duration_seconds": 332.03,
+      "file_size_bytes": 3521780,
+      "issues": [],
+      "long_duration_warning": false,
+      "long_silence_ratio": 0.0,
+      "long_silence_seconds": 0,
+      "max_volume_db": -0.7,
+      "mean_volume_db": -16.4,
+      "passed": true,
+      "target_duration_seconds": 360.0,
+      "thresholds": {
+        "hard_max_duration_seconds": 720.0,
+        "max_duration_seconds": 540.0,
+        "max_long_silence_ratio": 0.15,
+        "max_mean_volume_db": -10.0,
+        "max_peak_volume_db": -0.1,
+        "min_duration_seconds": 210.0,
+        "min_mean_volume_db": -28.0,
+        "silence_min_seconds": 2.0,
+        "silence_noise_db": -45.0,
+        "target_duration_seconds": 360.0
+      },
+      "warnings": []
+    },
+    "curriculum_id": "orch-05",
+    "degradations": [],
+    "dialogue_role_check": {
+      "dialogue_line_count": 37,
+      "explainer_line_count": 18,
+      "first_speaker": "メイ",
+      "navigator_line_count": 19,
+      "passed": true
+    },
+    "dialogue_roles": {
+      "explainer": "シュン",
+      "navigator": "メイ"
+    },
+    "duplicate_threshold": 0.82,
+    "final_script_similarity": 0.1406,
+    "format_config_version": "formats-v11",
+    "greetings": {
+      "closing_fallback_added": false,
+      "closing_present": true,
+      "opening_fallback_added": false,
+      "opening_present": true
+    },
+    "initial_script_similarity": 0.1406,
+    "news_selection": {},
+    "pillar": "orchestrator",
+    "placeholder_check": {
+      "dialogue_line_count": 37,
+      "passed": true,
+      "placeholder_count": 0
+    },
+    "recent_episode_count": 3,
+    "scheduled_format": "stock",
+    "scheduled_pillar": "orchestrator",
+    "script_generation": {
+      "calls": [
+        {
+          "attempts": 1,
+          "fallback_used": false,
+          "input_tokens": 4180,
+          "latency_ms": 37250,
+          "model": "gemini-4-neon",
+          "output_tokens": 1290,
+          "provider": "gemini",
+          "purpose": "initial",
+          "reasoning_tokens": 2557,
+          "succeeded": true,
+          "total_tokens": 8027
+        }
+      ],
+      "fallback_count": 0,
+      "fallback_used": false,
+      "model": "gemini-4-neon",
+      "primary_provider": "gemini",
+      "provider": "gemini"
+    },
+    "script_length": {
+      "character_count": 2282,
+      "hard_max": 4500,
+      "hard_min": 1200,
+      "passed": true,
+      "target_max": 2600,
+      "target_min": 2100
+    },
+    "script_regenerations_used": 0,
+    "script_repetition": {
+      "dialogue_line_count": 37,
+      "max_allowed_repeated_pairs": 2,
+      "passed": true,
+      "repeated_utterance_pairs": 0,
+      "sample_repeated_pairs": []
+    },
+    "source_hedging": {
+      "dialogue_line_count": 37,
+      "hedge_line_count": 0,
+      "max_allowed_hedge_lines": 1,
+      "passed": true,
+      "sample_hedge_lines": []
+    },
+    "template_markers_removed": 0,
+    "used_news_only_fallback": false
+  },
+  "duration_seconds": 332,
+  "editorial_profile_version": "editorial-v1",
+  "episode_format": "stock",
+  "episode_id": "podcast_20261229_082314",
+  "gemini_qa_summary": {
+    "bgm_balance_score": 3,
+    "delivers_news": true,
+    "dialogue_naturalness_score": 3,
+    "has_internal_repetition": false,
+    "issues": [
+      {
+        "category": "format",
+        "severity": "info",
+        "timestamp": "01:13"
+      },
+      {
+        "category": "other",
+        "severity": "info",
+        "timestamp": "unknown"
+      }
+    ],
+    "overall_score": 3,
+    "pacing_score": 3,
+    "requires_human_review": false,
+    "speech_clarity_score": 3,
+    "status": "completed"
+  },
+  "generated_at": "2026-12-28T23:25:27.134127+00:00",
+  "news_urls": [
+    "https://blog.google/innovation-and-ai/technology/ai/google-ai-tips-2026/"
+  ],
+  "pipeline_version": "phase8",
+  "primary_topic": "【v2初回】長文丸投げでAPI課金が爆発？モデルの階層化と役割分担",
+  "public_topic": "【v2初回】長文丸投げでAPI課金が爆発？モデルの階層化と役割分担",
+  "publish_status": "published",
+  "schema_version": 1,
+  "script_minhash": [
+    12275514671084908,
+    2337858216543013,
+    20892597347859002,
+    25267873876059636,
+    1605880008711477,
+    7404729320978874,
+    7417271786269190,
+    2699956269628323,
+    19736584295378057,
+    2495515721631490,
+    12137987500257195,
+    16159184958985422,
+    1988799339330026,
+    32697332937015795,
+    1429089445849674,
+    58520578932276,
+    13078445704008694,
+    14986210270261595,
+    5822894336920546,
+    17170903063471223,
+    732472391995779,
+    27422294727103252,
+    1112893032400007,
+    20168253552262,
+    11749673359462598,
+    27718433141021220,
+    3722400123094585,
+    23412275815698557,
+    713744497435416,
+    1713221446624880,
+    4757838373281851,
+    35584778911697183,
+    10648591514882512,
+    8802261296988151,
+    13730270717331247,
+    7160451424384544,
+    30487350375254717,
+    15663314001305309,
+    1749023176164265,
+    11843487849296302,
+    15233190064289651,
+    11576261807395374,
+    1065897487463778,
+    12840865600806512,
+    7379454775442875,
+    10327438061148112,
+    2139072008745251,
+    24190391760982326,
+    9059110229116990,
+    6817969997079630,
+    1122069854601261,
+    12956040645792698,
+    1072436795834486,
+    1860804812282411,
+    10417769637009242,
+    4018099079078599,
+    8254414437293945,
+    23010533839051680,
+    1392740009013920,
+    24253680597198571,
+    15804331397936728,
+    2563212829651551,
+    2772212314621263,
+    53584070284195409
+  ],
+  "script_sha256": "4fbedfedb9c96e89f2de283cd2b5bf970e8fa8c76fb16af013424565ce8b8423",
+  "selected_term_keys": [],
+  "topic_fingerprint": "7268cf26dde00f90b9fe2444"
+}
