@@ -25,7 +25,7 @@ class FakeResponse:
         return self._payload
 
 
-def _ok_payload(text="アミ：おはようございます、ai podcastsです。", finish_reason="stop"):
+def _ok_payload(text="メイ：おはようございます、ai podcastsです。", finish_reason="stop"):
     return {
         "choices": [{"index": 0, "message": {"role": "assistant", "content": text},
                      "finish_reason": finish_reason}],
@@ -43,7 +43,7 @@ class GenerateWithSarashinaTests(unittest.TestCase):
         post = Mock(return_value=FakeResponse(200, _ok_payload()))
         text, info = generate_with_sarashina("system", "prompt", sleep=Mock(), post=post)
 
-        self.assertEqual(text, "アミ：おはようございます、ai podcastsです。")
+        self.assertEqual(text, "メイ：おはようございます、ai podcastsです。")
         body = post.call_args.kwargs["json"]
         # 未定義のフィールドは 400 になるので、max_tokens・reasoning は送らない。
         self.assertEqual(set(body), {"model", "max_completion_tokens", "messages"})
@@ -119,7 +119,7 @@ def _news():
 
 
 def _ok(provider, model):
-    return Mock(return_value=(f"アミ：{provider}が書いた台本", {"provider": provider, "model": model, "attempts": 1}))
+    return Mock(return_value=(f"メイ：{provider}が書いた台本", {"provider": provider, "model": model, "attempts": 1}))
 
 
 def _fail(provider, category):
@@ -166,7 +166,7 @@ class SarashinaProviderChainTests(unittest.TestCase):
 
     def test_both_failures_fall_back_to_gemini(self):
         gemini_client = Mock()
-        gemini_client.models.generate_content.return_value = Mock(text="アミ：Geminiの台本", usage_metadata=None)
+        gemini_client.models.generate_content.return_value = Mock(text="メイ：Geminiの台本", usage_metadata=None)
         with (
             patch.object(script_generator, "generate_with_sarashina", _fail("sarashina", "sarashina_unavailable")),
             patch.object(script_generator, "generate_with_openai", _fail("openai", "openai_quota")),
@@ -175,7 +175,7 @@ class SarashinaProviderChainTests(unittest.TestCase):
             result = script_generator.generate_radio_script([], _news(), [], episode_format="daily")
         summary = script_generator.script_generation_summary()
 
-        self.assertEqual(result, "アミ：Geminiの台本")
+        self.assertEqual(result, "メイ：Geminiの台本")
         self.assertEqual([c["provider"] for c in summary["calls"]], ["sarashina", "openai", "gemini"])
 
     def test_quality_repairs_go_to_openai_not_sarashina(self):
@@ -201,7 +201,7 @@ class SarashinaProviderChainTests(unittest.TestCase):
             with self.subTest(flags=flags):
                 script_generator.reset_script_generation_log()
                 client = Mock()
-                client.models.generate_content.return_value = Mock(text="アミ：Geminiの台本", usage_metadata=None)
+                client.models.generate_content.return_value = Mock(text="メイ：Geminiの台本", usage_metadata=None)
                 with (
                     patch.dict(os.environ, {"SCRIPT_PROVIDER": "gemini"}, clear=False),
                     patch.object(script_generator, "generate_with_sarashina") as sarashina,
@@ -212,7 +212,7 @@ class SarashinaProviderChainTests(unittest.TestCase):
                     summary = script_generator.script_generation_summary()
                 sarashina.assert_not_called()
                 openai.assert_not_called()
-                self.assertEqual(text, "アミ：Geminiの台本")
+                self.assertEqual(text, "メイ：Geminiの台本")
                 self.assertEqual(client.models.generate_content.call_args.kwargs["model"], "gemini-helium")
                 self.assertEqual(summary["provider"], "gemini")
                 self.assertEqual(summary["calls"][0]["purpose"], "initial" if not flags else "repair")

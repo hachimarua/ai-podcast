@@ -82,7 +82,7 @@ PUBLIC_CHECK_STRINGS = PUBLIC_NEWS_SOURCES | {
     "retry_still_formulaic", "retry_too_similar", "retry_length_rejected",
     "retry_budget_exhausted",
     "published_initial_script", "published_style_retry_script",
-    "ケンジ", "アミ", "unknown",
+    "シュン", "メイ", "ケンジ", "アミ", "unknown",
     "openai", "gemini", "sarashina", "mock",
     # 台本の生成目的（初回か、品質ゲート後の作り直しか）。
     "initial", "repair",

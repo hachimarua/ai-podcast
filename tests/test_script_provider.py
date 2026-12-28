@@ -281,7 +281,7 @@ class FakeUsageMetadata:
 
 
 class FakeGeminiResponse:
-    text = "ケンジ：おはようございます。\nアミ：今日のAIニュースをお届けします。"
+    text = "シュン：おはようございます。\nメイ：今日のAIニュースをお届けします。"
     usage_metadata = FakeUsageMetadata()
 
 
@@ -314,7 +314,7 @@ class GenerateRadioScriptProviderSwitchTests(unittest.TestCase):
     def test_openai_success_skips_gemini(self):
         openai_text = (
             "【表示タイトル】OpenAIが書いた見出し\n"
-            "ケンジ：おはようございます。\nアミ：今日のAIニュースをお届けします。"
+            "シュン：おはようございます。\nメイ：今日のAIニュースをお届けします。"
         )
         fake_generate = unittest.mock.Mock(
             return_value=(

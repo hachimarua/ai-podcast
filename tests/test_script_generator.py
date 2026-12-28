@@ -30,7 +30,7 @@ class _FakeGeminiClient:
 
 
 class _FakeGeminiResponse:
-    text = "ケンジ：今日は確認します。\nアミ：はい、整理します。"
+    text = "シュン：今日は確認します。\nメイ：はい、整理します。"
 
 
 def test_transient_generation_has_one_final_delayed_retry():
@@ -137,10 +137,10 @@ def test_system_instruction_allows_background_knowledge_and_asks_for_specifics()
 
 def test_polite_register_is_consistent():
     script = """
-ケンジ：今日は新しい機能について確認します。
-アミ：はい、まず仕組みを整理します。
-ケンジ：利用条件も押さえておきたいです。
-アミ：その点は公式情報を確認しましょう。
+シュン：今日は新しい機能について確認します。
+メイ：はい、まず仕組みを整理します。
+シュン：利用条件も押さえておきたいです。
+メイ：その点は公式情報を確認しましょう。
 """
     result = validate_dialogue_register(script)
     assert result["passed"] is True
@@ -148,10 +148,10 @@ def test_polite_register_is_consistent():
 
 def test_casual_register_is_allowed_when_both_speakers_use_it():
     script = """
-ケンジ：今日は新しい機能を見るよ。
-アミ：うん、まず仕組みを整理しよう。
-ケンジ：利用条件も押さえたいね。
-アミ：その点は公式情報で確認するよ。
+シュン：今日は新しい機能を見るよ。
+メイ：うん、まず仕組みを整理しよう。
+シュン：利用条件も押さえたいね。
+メイ：その点は公式情報で確認するよ。
 """
     result = validate_dialogue_register(script)
     assert result["passed"] is True
@@ -159,10 +159,10 @@ def test_casual_register_is_allowed_when_both_speakers_use_it():
 
 def test_asymmetric_register_is_rejected():
     script = """
-ケンジ：今日は新しい機能を確認するよ。
-アミ：はい、まず仕組みを整理します。
-ケンジ：利用条件も押さえたいね。
-アミ：その点は公式情報を確認しましょう。
+シュン：今日は新しい機能を確認するよ。
+メイ：はい、まず仕組みを整理します。
+シュン：利用条件も押さえたいね。
+メイ：その点は公式情報を確認しましょう。
 """
     try:
         validate_dialogue_register(script)
@@ -174,14 +174,14 @@ def test_asymmetric_register_is_rejected():
 
 def test_script_repetition_passes_for_progressive_dialogue():
     script = """
-ケンジ：皆さん、おはようございます！ケンジです。
-アミ：おはようございます、解説者のアミです。今日はGoogle Picsの提供開始を取り上げます。
-ケンジ：Google Workspaceの中で直接画像を生成・編集できるツールですね。
-アミ：はい、プレゼン資料やドキュメントの作成中に、別タブを開かずにプロンプトで画像を作成できます。
-ケンジ：開発現場や社内共有の場面で、挿絵を素早く用意したいときに重宝しそうですね。
-アミ：ただし、現時点では一部のビジネスプラン向けに段階展開されている点には注意が必要です。
-ケンジ：使えるプランを確認した上で、日々のドキュメント作成に活用してみたいですね。
-アミ：それでは、今日も良い一日を！
+シュン：皆さん、おはようございます！シュンです。
+メイ：おはようございます、解説者のメイです。今日はGoogle Picsの提供開始を取り上げます。
+シュン：Google Workspaceの中で直接画像を生成・編集できるツールですね。
+メイ：はい、プレゼン資料やドキュメントの作成中に、別タブを開かずにプロンプトで画像を作成できます。
+シュン：開発現場や社内共有の場面で、挿絵を素早く用意したいときに重宝しそうですね。
+メイ：ただし、現時点では一部のビジネスプラン向けに段階展開されている点には注意が必要です。
+シュン：使えるプランを確認した上で、日々のドキュメント作成に活用してみたいですね。
+メイ：それでは、今日も良い一日を！
 """
     result = script_generator.validate_script_repetition(script)
     assert result["passed"] is True
@@ -191,16 +191,16 @@ def test_script_repetition_passes_for_progressive_dialogue():
 def test_script_repetition_rejects_looping_script():
     # 同じ内容を3回ループして水増しした台本
     script = """
-ケンジ：おはようございます！今日はGoogle Picsについて話します。
-アミ：Google PicsはWorkspace内で直接画像を作成できるのが魅力ですね。
-ケンジ：そうですね、スライドやドキュメントに直接画像を挿入できるんです。
-アミ：プロンプトを入力するだけで画像が作れるのは便利ですよね。
-ケンジ：改めて、Google PicsはWorkspace内で直接画像を作成できるのが魅力ですね。
-アミ：はい、スライドやドキュメントに直接画像を挿入できるんです。
-ケンジ：やっぱりプロンプトを入力するだけで画像が作れるのは本当に便利ですよね。
-アミ：Google PicsはWorkspace内で直接画像を作成できるのが魅力なんですよ。
-ケンジ：スライドやドキュメントに直接画像を挿入できるのが最大のメリットです。
-アミ：プロンプトを入力するだけで画像が作れるから時短になりますね。
+シュン：おはようございます！今日はGoogle Picsについて話します。
+メイ：Google PicsはWorkspace内で直接画像を作成できるのが魅力ですね。
+シュン：そうですね、スライドやドキュメントに直接画像を挿入できるんです。
+メイ：プロンプトを入力するだけで画像が作れるのは便利ですよね。
+シュン：改めて、Google PicsはWorkspace内で直接画像を作成できるのが魅力ですね。
+メイ：はい、スライドやドキュメントに直接画像を挿入できるんです。
+シュン：やっぱりプロンプトを入力するだけで画像が作れるのは本当に便利ですよね。
+メイ：Google PicsはWorkspace内で直接画像を作成できるのが魅力なんですよ。
+シュン：スライドやドキュメントに直接画像を挿入できるのが最大のメリットです。
+メイ：プロンプトを入力するだけで画像が作れるから時短になりますね。
 """
     try:
         script_generator.validate_script_repetition(script)
