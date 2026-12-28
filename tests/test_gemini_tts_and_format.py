@@ -158,6 +158,21 @@ class GeminiTtsSynthesisTests(unittest.TestCase):
         workflow = Path(".github/workflows/podcast.yml").read_text(encoding="utf-8")
         self.assertIn('TTS_PROVIDER: "gemini"', workflow)
 
+    def test_relaunch_intro_instruction_is_included_only_when_env_is_true(self):
+        spec = episode_formats.load_episode_formats().formats["stock"]
+        with patch.dict(os.environ, {"PODCAST_RELAUNCH_INTRO": "false"}, clear=False):
+            normal_prompt = script_generator.build_prompt_content(
+                [], [], [], episode_format="stock", spec=spec, pillar="orchestrator"
+            )
+        self.assertNotIn("v2", normal_prompt)
+
+        with patch.dict(os.environ, {"PODCAST_RELAUNCH_INTRO": "true"}, clear=False):
+            debut_prompt = script_generator.build_prompt_content(
+                [], [], [], episode_format="stock", spec=spec, pillar="orchestrator"
+            )
+        self.assertIn("v2", debut_prompt)
+        self.assertIn("自己紹介", debut_prompt)
+
 
 if __name__ == "__main__":
     unittest.main()

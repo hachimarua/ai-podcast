@@ -22,6 +22,11 @@ on:
         required: false
         type: boolean
         default: false
+      relaunch_intro:
+        description: "冒頭に初回リニューアルの軽い自己紹介を入れる（手動1回限り）"
+        required: false
+        type: boolean
+        default: false
       bootstrap_only:
         description: "直近3放送のmanifest初期化だけを実行する"
         required: false
@@ -128,6 +133,7 @@ jobs:
         SCRIPT_PROVIDER: "gemini"
         PODCAST_EPISODE_FORMAT: "stock"
         PODCAST_PILLAR: ${{ github.event_name == 'workflow_dispatch' && inputs.pillar || 'auto' }}
+        PODCAST_RELAUNCH_INTRO: ${{ github.event_name == 'workflow_dispatch' && inputs.relaunch_intro == true && 'true' || 'false' }}
         # 記事本文を取りに行く（柱①で参考実例を任意添えする際にも利用）。
         ARTICLE_TEXT_FETCH: "on"
         GEMINI_MODEL_NAME: "gemini-4-neon"
