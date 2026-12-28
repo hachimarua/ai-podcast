@@ -53,7 +53,7 @@ def analyze_episode(client, model: str, audio_path: Path) -> LegacyEpisodeAnalys
                 uploaded,
                 (
                     "この公開済みAI学習ラジオを日本語で文字起こししてください。"
-                    "ケンジとアミを可能な範囲で識別し、放送で最も長く扱われた主要テーマを"
+                    "シュンとメイを可能な範囲で識別し、放送で最も長く扱われた主要テーマを"
                     "一つだけ抽出してください。音声にない事実は追加しないでください。"
                 ),
             ],

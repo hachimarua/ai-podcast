@@ -41,29 +41,25 @@ _apply_edge_tts_endpoint_patch()
 
 # キャラクターと対応するEdgeニューラル音声の割り当て
 VOICE_MAP = {
-    "ケンジ": "ja-JP-KeitaNeural",   # 男性ボイス
-    "アミ": "ja-JP-NanamiNeural"     # 女性ボイス
+    "シュン": "ja-JP-KeitaNeural",   # 男性ボイス
+    "メイ": "ja-JP-NanamiNeural"     # 女性ボイス
 }
 
 # Gemini 3.8 Flash TTS（Interactions API 2人対話ネイティブ合成）設定
 GEMINI_INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 GEMINI_TTS_MODEL = "gemini-3.8-flash-tts"
-GEMINI_TTS_CHUNK_MAX_CHARS = 1100
+# 1リクエストごとに声の基準が選び直されるため、通常1話（2,000〜4,500字）は分割せず1リクエストで一括合成する
+GEMINI_TTS_CHUNK_MAX_CHARS = 6000
 GEMINI_VOICE_MAP = {
-    "ケンジ": "Orus",
-    "アミ": "Aoede",
+    "シュン": "Alnilam",
+    "メイ": "Aoede",
 }
+# 長いペルソナ文や一貫性指示はかえって声質ブレを増やすため、短い口調指定に留める
 GEMINI_SPEAKER_STYLES = {
-    "ケンジ": (
-        "Warm, enthusiastic Japanese male tech practitioner who loves trying new tools quickly, "
-        "speaks naturally in a lively morning radio conversation."
-    ),
-    "アミ": (
-        "Clear, sharp Japanese female tech practitioner who plays the pragmatic skeptic, "
-        "asks pointed questions with a friendly smile, speaks naturally in a lively morning radio conversation."
-    ),
+    "シュン": "Warm, enthusiastic Japanese tech practitioner presenting practical ideas.",
+    "メイ": "Clear, pragmatic Japanese tech practitioner raising sharp, friendly questions.",
 }
-# 臨床Podcastで検証済みの静的サ行抑制EQ＋ラウドネス正規化（Gemini 3.8 Flash TTS の6〜10kHz刺さり対策）
+# 静的サ行抑制EQ＋ラウドネス正規化（Gemini 3.8 Flash TTS の6〜10kHz刺さり対策）
 GEMINI_VOICE_EQ_FILTER = (
     "highpass=f=80,lowshelf=f=200:g=-3,highshelf=f=5500:g=-7:t=q:w=0.7,"
     "lowpass=f=8000:p=2,lowpass=f=8000:p=2,loudnorm=I=-16:LRA=11:TP=-2"
@@ -428,7 +424,7 @@ def parse_script_file(script_path):
         return parsed_lines
         
     # 全角・半角のコロンに対応する正規表現
-    pattern = re.compile(r"^(ケンジ|アミ)\s*[:：]\s*(.*)$")
+    pattern = re.compile(r"^(シュン|メイ)\s*[:：]\s*(.*)$")
     
     with open(script_path, "r", encoding="utf-8") as f:
         for line in f:
@@ -493,7 +489,7 @@ def _get_audio_duration(audio_path):
 
 
 def split_turns_into_chunks(parsed_lines, max_chars=GEMINI_TTS_CHUNK_MAX_CHARS):
-    """Gemini TTS の長文合成による声入れ替わりを防ぐため、2〜3分単位のチャンクへ分割する。"""
+    """通常1話は1リクエストで一括合成し、極端な長文のみ max_chars 単位でチャンク分割する。"""
     chunks = []
     current = []
     cur_len = 0
@@ -544,7 +540,7 @@ def synthesize_gemini_tts_chunk(turns, output_wav_path, api_key, *, timeout=240)
                     {
                         "type": "speech_metadata",
                         "speaker": speaker,
-                        "style": GEMINI_SPEAKER_STYLES.get(speaker, GEMINI_SPEAKER_STYLES["ケンジ"]),
+                        "style": GEMINI_SPEAKER_STYLES.get(speaker, GEMINI_SPEAKER_STYLES["シュン"]),
                     }
                 ],
             }
@@ -556,13 +552,13 @@ def synthesize_gemini_tts_chunk(turns, output_wav_path, api_key, *, timeout=240)
     if len(unique_speakers) > 1:
         speech_config = {
             "speakers": [
-                {"speaker": spk, "voice": GEMINI_VOICE_MAP.get(spk, "Orus")}
+                {"speaker": spk, "voice": GEMINI_VOICE_MAP.get(spk, "Alnilam")}
                 for spk in unique_speakers
             ]
         }
     else:
         spk = unique_speakers[0]
-        speech_config = [{"voice": GEMINI_VOICE_MAP.get(spk, "Orus")}]
+        speech_config = [{"voice": GEMINI_VOICE_MAP.get(spk, "Alnilam")}]
 
     payload = {
         "model": os.getenv("GEMINI_TTS_MODEL", GEMINI_TTS_MODEL).strip() or GEMINI_TTS_MODEL,
@@ -633,9 +629,12 @@ def _apply_gemini_voice_eq(input_wav_path, output_wav_path):
 
 
 def _synthesize_with_gemini_tts(parsed_lines, output_mp3_path, api_key):
-    """Gemini 3.8 Flash TTS（チャンク分割＋サ行EQ＋現行BGM）で MP3 を生成する。"""
+    """Gemini 3.8 Flash TTS（通常1話一括合成＋サ行EQ＋現行BGM）で MP3 を生成する。"""
     chunks = split_turns_into_chunks(parsed_lines)
-    print(f"Gemini TTS ({GEMINI_TTS_MODEL}) で {len(chunks)} チャンクに分割合成します...")
+    if len(chunks) == 1:
+        print(f"Gemini TTS ({GEMINI_TTS_MODEL}) で1話一括合成します...")
+    else:
+        print(f"Gemini TTS ({GEMINI_TTS_MODEL}) で {len(chunks)} チャンクに分割合成します...")
     with tempfile.TemporaryDirectory(prefix="podcast-gemini-tts-") as temp_dir:
         chunk_wavs = []
         for idx, chunk in enumerate(chunks, 1):

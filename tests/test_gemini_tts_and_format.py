@@ -59,17 +59,40 @@ class ConversationalPillarPromptTests(unittest.TestCase):
         self.assertIn("歴史・実在プロダクト解剖型", inst_fund)
         for inst in (inst_orch, inst_tech, inst_fund):
             self.assertNotIn("【4幕構成テンプレート（必須）】", inst)
-            self.assertIn("ケンジ", inst)
-            self.assertIn("アミ", inst)
+            self.assertIn("シュン", inst)
+            self.assertIn("メイ", inst)
 
 
 class GeminiTtsSynthesisTests(unittest.TestCase):
+    def test_split_turns_into_chunks_keeps_standard_episode_in_single_request(self):
+        turns = [("シュン", "あ" * 1200), ("メイ", "い" * 1200)]
+        chunks = audio_generator.split_turns_into_chunks(turns)
+        self.assertEqual(len(chunks), 1)
+        self.assertEqual(chunks[0][0][0], "シュン")
+        self.assertEqual(chunks[0][1][0], "メイ")
+
     def test_split_turns_into_chunks_respects_max_chars(self):
-        turns = [("ケンジ", "あ" * 600), ("アミ", "い" * 600), ("ケンジ", "う" * 600)]
+        turns = [("シュン", "あ" * 600), ("メイ", "い" * 600), ("シュン", "う" * 600)]
         chunks = audio_generator.split_turns_into_chunks(turns, max_chars=1100)
         self.assertEqual(len(chunks), 3)
-        self.assertEqual(chunks[0][0][0], "ケンジ")
-        self.assertEqual(chunks[1][0][0], "アミ")
+        self.assertEqual(chunks[0][0][0], "シュン")
+        self.assertEqual(chunks[1][0][0], "メイ")
+
+    def test_gemini_speaker_styles_are_concise_and_avoid_consistency_instructions(self):
+        for speaker in ("シュン", "メイ"):
+            style = audio_generator.GEMINI_SPEAKER_STYLES[speaker]
+            self.assertLessEqual(len(style.split()), 14)
+            self.assertNotIn("same pitch", style.lower())
+            self.assertNotIn("consistent", style.lower())
+
+    def test_choose_dialogue_role_plan_migrates_legacy_speaker_names(self):
+        legacy_history = [{"dialogue_roles": {"navigator": "アミ", "explainer": "ケンジ"}}]
+        plan = script_generator.choose_dialogue_role_plan(legacy_history, "2026-12-30")
+        self.assertEqual(plan, {"navigator": "シュン", "explainer": "メイ"})
+
+        legacy_today = {"dialogue_roles": {"navigator": "ケンジ", "explainer": "アミ"}}
+        same_day = script_generator.choose_dialogue_role_plan([], "2026-12-30", existing_today=legacy_today)
+        self.assertEqual(same_day, {"navigator": "シュン", "explainer": "メイ"})
 
     def test_synthesize_gemini_tts_chunk_sends_interactions_payload_and_writes_wav(self):
         fake_wav = b"RIFF0000WAVEfmt "
@@ -99,7 +122,7 @@ class GeminiTtsSynthesisTests(unittest.TestCase):
             out_wav = Path(tmp) / "chunk.wav"
             with patch("audio_generator.urllib.request.urlopen", side_effect=fake_urlopen):
                 ok = audio_generator.synthesize_gemini_tts_chunk(
-                    [("ケンジ", "おはようございます、ai podcastsです"), ("アミ", "よろしくお願いします")],
+                    [("シュン", "おはようございます、ai podcastsです"), ("メイ", "よろしくお願いします")],
                     str(out_wav),
                     "dummy-key",
                 )
@@ -112,13 +135,13 @@ class GeminiTtsSynthesisTests(unittest.TestCase):
         speakers = captured["body"]["generation_config"]["speech_config"]["speakers"]
         self.assertEqual(
             speakers,
-            [{"speaker": "ケンジ", "voice": "Orus"}, {"speaker": "アミ", "voice": "Aoede"}],
+            [{"speaker": "シュン", "voice": "Alnilam"}, {"speaker": "メイ", "voice": "Aoede"}],
         )
 
     def test_synthesize_podcast_falls_back_to_edge_when_gemini_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
             script_path = Path(tmp) / "script.txt"
-            script_path.write_text("ケンジ：テストです。\nアミ：はい。\n", encoding="utf-8")
+            script_path.write_text("シュン：テストです。\nメイ：はい。\n", encoding="utf-8")
             out_mp3 = Path(tmp) / "out.mp3"
 
             with (

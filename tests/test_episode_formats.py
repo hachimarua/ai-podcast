@@ -117,17 +117,17 @@ class EpisodeFormatConfigTests(unittest.TestCase):
     def test_dialogue_style_allows_occasional_reaction_but_rejects_repetition(self):
         natural = "\n".join(
             [
-                "アミ：構造化しても、誤り自体は残るんですね。",
-                "ケンジ：ここは二つに分けて考えます。",
-                "アミ：なるほど、直す仕組みは別に必要なんですね。",
+                "メイ：構造化しても、誤り自体は残るんですね。",
+                "シュン：ここは二つに分けて考えます。",
+                "メイ：なるほど、直す仕組みは別に必要なんですね。",
             ]
         )
         self.assertTrue(script_generator.validate_dialogue_style(natural)["passed"])
         repetitive = "\n".join(
             [
-                "アミ：そうですね。",
-                "ケンジ：その通りです。",
-                "アミ：そうですね、次へ進みましょう。",
+                "メイ：そうですね。",
+                "シュン：その通りです。",
+                "メイ：そうですね、次へ進みましょう。",
             ]
         )
         with self.assertRaises(episode_formats.EpisodeFormatError):
@@ -141,68 +141,68 @@ class EpisodeFormatConfigTests(unittest.TestCase):
         latest = {
             "broadcast_date": "2026-08-13",
             "deterministic_checks": {
-                "dialogue_roles": {"navigator": "ケンジ", "explainer": "アミ"}
+                "dialogue_roles": {"navigator": "シュン", "explainer": "メイ"}
             },
         }
         self.assertEqual(
             script_generator.choose_dialogue_role_plan(
                 [latest], "2026-08-14"
             ),
-            {"navigator": "アミ", "explainer": "ケンジ"},
+            {"navigator": "メイ", "explainer": "シュン"},
         )
 
     def test_dialogue_role_plan_reuses_same_day_assignment(self):
         existing = {
-            "dialogue_roles": {"navigator": "アミ", "explainer": "ケンジ"}
+            "dialogue_roles": {"navigator": "メイ", "explainer": "シュン"}
         }
         latest = {
             "deterministic_checks": {
-                "dialogue_roles": {"navigator": "ケンジ", "explainer": "アミ"}
+                "dialogue_roles": {"navigator": "シュン", "explainer": "メイ"}
             }
         }
         self.assertEqual(
             script_generator.choose_dialogue_role_plan(
                 [latest], "2026-08-14", existing_today=existing
             ),
-            {"navigator": "アミ", "explainer": "ケンジ"},
+            {"navigator": "メイ", "explainer": "シュン"},
         )
 
     def test_dialogue_role_plan_bootstrap_is_topic_independent(self):
         even_day = script_generator.choose_dialogue_role_plan([], "2026-08-14")
         odd_day = script_generator.choose_dialogue_role_plan([], "2026-08-15")
         self.assertNotEqual(even_day, odd_day)
-        self.assertEqual(even_day, {"navigator": "ケンジ", "explainer": "アミ"})
+        self.assertEqual(even_day, {"navigator": "シュン", "explainer": "メイ"})
 
     def test_dialogue_role_validator_checks_opening_and_both_speakers(self):
-        plan = {"navigator": "アミ", "explainer": "ケンジ"}
+        plan = {"navigator": "メイ", "explainer": "シュン"}
         script = "\n".join(
             [
-                "アミ：今日はこのテーマを見ます。",
-                "ケンジ：確認できる事実から整理します。",
-                "アミ：実務ではどこに注意しますか。",
+                "メイ：今日はこのテーマを見ます。",
+                "シュン：確認できる事実から整理します。",
+                "メイ：実務ではどこに注意しますか。",
             ]
         )
         self.assertTrue(script_generator.validate_dialogue_roles(script, plan)["passed"])
         with self.assertRaises(episode_formats.EpisodeFormatError):
             script_generator.validate_dialogue_roles(
-                script.replace("アミ：今日は", "ケンジ：今日は"), plan
+                script.replace("メイ：今日は", "シュン：今日は"), plan
             )
 
     def test_dialogue_role_metadata_survives_public_projection(self):
         checks = episode_history.public_deterministic_checks(
             {
-                "dialogue_roles": {"navigator": "アミ", "explainer": "ケンジ"},
+                "dialogue_roles": {"navigator": "メイ", "explainer": "シュン"},
                 "dialogue_role_check": {
                     "passed": True,
                     "dialogue_line_count": 7,
                     "navigator_line_count": 4,
                     "explainer_line_count": 3,
-                    "first_speaker": "アミ",
+                    "first_speaker": "メイ",
                 },
             }
         )
         self.assertEqual(
-            checks["dialogue_roles"], {"navigator": "アミ", "explainer": "ケンジ"}
+            checks["dialogue_roles"], {"navigator": "メイ", "explainer": "シュン"}
         )
         self.assertTrue(checks["dialogue_role_check"]["passed"])
 
@@ -218,7 +218,7 @@ class EpisodeFormatConfigTests(unittest.TestCase):
                 self.calls += 1
                 if self.calls == 1:
                     raise TransientError("high demand")
-                return type("Response", (), {"text": "アミ：生成できました。"})()
+                return type("Response", (), {"text": "メイ：生成できました。"})()
 
         client = type("Client", (), {"models": FakeModels()})()
         news = {
@@ -236,7 +236,7 @@ class EpisodeFormatConfigTests(unittest.TestCase):
         ):
             script = script_generator.generate_radio_script([], [], [news])
 
-        self.assertEqual(script, "アミ：生成できました。")
+        self.assertEqual(script, "メイ：生成できました。")
         self.assertEqual(client.models.calls, 2)
         sleep.assert_called_once_with(5)
 
@@ -396,12 +396,12 @@ class FormatPromptTests(unittest.TestCase):
     def test_generated_japanese_title_is_separated_from_tts_dialogue(self):
         script, title = script_generator.split_generated_script_output(
             "【表示タイトル】NVIDIAの新しい動画生成モデル\n"
-            "アミ：今日は動画生成を見ます。\n"
-            "ケンジ：どこが変わったのですか。"
+            "メイ：今日は動画生成を見ます。\n"
+            "シュン：どこが変わったのですか。"
         )
         self.assertEqual(title, "NVIDIAの新しい動画生成モデル")
         self.assertNotIn("表示タイトル", script)
-        self.assertTrue(script.startswith("アミ："))
+        self.assertTrue(script.startswith("メイ："))
 
     def test_public_topic_prefers_generated_japanese_title_for_any_source_language(self):
         generated = "自律型無人機の救助を支える3層学習アーキテクチャ"
@@ -425,10 +425,10 @@ class FormatPromptTests(unittest.TestCase):
             source,
         )
         script, title = script_generator.split_generated_script_output(
-            "【表示タイトル】Generated English title\nアミ：本編です。"
+            "【表示タイトル】Generated English title\nメイ：本編です。"
         )
         self.assertIsNone(title)
-        self.assertEqual(script, "アミ：本編です。")
+        self.assertEqual(script, "メイ：本編です。")
 
     def test_daily_keeps_second_item_optional_and_tips_optional(self):
         prompt = script_generator.build_prompt_content(
@@ -444,16 +444,16 @@ class FormatPromptTests(unittest.TestCase):
         self.assertNotIn("3〜5段階の具体手順", instruction)
 
     def test_role_prompt_is_explicit_and_not_topic_classified(self):
-        role_plan = {"navigator": "アミ", "explainer": "ケンジ"}
+        role_plan = {"navigator": "メイ", "explainer": "シュン"}
         prompt = script_generator.build_prompt_content(
             [], [], [self.news("one", "one")], role_plan=role_plan
         )
         instruction = script_generator.build_system_instruction(
             "daily", role_plan=role_plan
         )
-        self.assertIn("ナビゲーターがアミ、解説者がケンジ", prompt)
-        self.assertIn("ナビゲーター: アミ", instruction)
-        self.assertIn("解説者: ケンジ", instruction)
+        self.assertIn("ナビゲーターがメイ、解説者がシュン", prompt)
+        self.assertIn("ナビゲーター: メイ", instruction)
+        self.assertIn("解説者: シュン", instruction)
         self.assertIn("テーマ、ニュース分野、曜日から推測してはいけません", instruction)
         self.assertNotIn("テーマが「プログラミング", instruction)
 
@@ -973,9 +973,9 @@ class LabPipelineIntegrationTests(unittest.TestCase):
         }
         repetitive_script = "\n".join(
             [
-                "アミ：そうですね。" + "あ" * 700,
-                "ケンジ：その通りです。" + "い" * 700,
-                "アミ：そうですね。" + "う" * 700,
+                "メイ：そうですね。" + "あ" * 700,
+                "シュン：その通りです。" + "い" * 700,
+                "メイ：そうですね。" + "う" * 700,
             ]
         )
 
@@ -1093,9 +1093,9 @@ class LabPipelineIntegrationTests(unittest.TestCase):
         }
         repetitive_script = "\n".join(
             [
-                "アミ：そうですね。" + "あ" * 700,
-                "ケンジ：その通りです。" + "い" * 700,
-                "アミ：そうですね。" + "う" * 700,
+                "メイ：そうですね。" + "あ" * 700,
+                "シュン：その通りです。" + "い" * 700,
+                "メイ：そうですね。" + "う" * 700,
             ]
         )
 
@@ -1184,7 +1184,7 @@ class PublicEpisodeMetadataTests(unittest.TestCase):
                     "https://example.test/private?token=synthetic",
                     "https://user:pass@example.test/private",
                 ],
-                script="ケンジ：公開ニュースです。",
+                script="シュン：公開ニュースです。",
                 audio_path=str(audio),
                 duration_seconds=600,
                 deterministic_checks={

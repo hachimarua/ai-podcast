@@ -273,7 +273,7 @@ class DependencyLockTests(unittest.TestCase):
 
 class EpisodeHistoryTests(unittest.TestCase):
     def test_identical_scripts_have_full_similarity(self):
-        text = "ケンジ：今日はRAGを復習します。\nアミ：検索拡張生成です。"
+        text = "シュン：今日はRAGを復習します。\nメイ：検索拡張生成です。"
         signature = episode_history.script_minhash(text)
         self.assertEqual(episode_history.signature_similarity(signature, signature), 1.0)
 
@@ -299,7 +299,7 @@ class EpisodeHistoryTests(unittest.TestCase):
                 selected_terms=[{"id": raw_id, "name": "RAG", "content": "private"}],
                 primary_topic="RAG",
                 news_urls=["https://example.test/news"],
-                script="ケンジ：RAGの話です。",
+                script="シュン：RAGの話です。",
                 audio_path=str(audio),
                 duration_seconds=300,
                 deterministic_checks={"ok": True},
@@ -405,7 +405,7 @@ class TermSelectionTests(unittest.TestCase):
 
 class DuplicateGateIntegrationTests(unittest.TestCase):
     def test_high_similarity_lab_stops_instead_of_news_only_fallback(self):
-        duplicate_script = "ケンジ：今日はRAGと検索データベースの技術解説です。"
+        duplicate_script = "シュン：今日はRAGと検索データベースの技術解説です。"
         recent = [{
             "primary_topic": "RAG",
             "script_minhash": episode_history.script_minhash(duplicate_script),
@@ -553,8 +553,8 @@ class AudioQualityTests(unittest.TestCase):
             script = Path(tmp) / "script.txt"
             script.write_text(
                 "【表示タイトル】AIモデルの新しい評価方法\n"
-                "アミ：今日は評価方法を見ます。\n"
-                "ケンジ：実務ではどこを確認しますか。\n",
+                "メイ：今日は評価方法を見ます。\n"
+                "シュン：実務ではどこを確認しますか。\n",
                 encoding="utf-8",
             )
             parsed = audio_generator.parse_script_file(script)
@@ -562,8 +562,8 @@ class AudioQualityTests(unittest.TestCase):
         self.assertEqual(
             parsed,
             [
-                ("アミ", "今日は評価方法を見ます。"),
-                ("ケンジ", "実務ではどこを確認しますか。"),
+                ("メイ", "今日は評価方法を見ます。"),
+                ("シュン", "実務ではどこを確認しますか。"),
             ],
         )
 
@@ -595,7 +595,7 @@ class GeminiAudioQATests(unittest.TestCase):
                 "category": "bgm",
                 "severity": "warning",
                 "timestamp": "02:14",
-                "evidence": "サビ部分のBGMが大きすぎてケンジの声が聞き取りにくい。",
+                "evidence": "サビ部分のBGMが大きすぎてシュンの声が聞き取りにくい。",
                 "suggested_change": "BGM音量を下げてください。",
             }],
         }
@@ -613,7 +613,7 @@ class GeminiAudioQATests(unittest.TestCase):
         self.assertEqual(payload["summary"], "BGMの音量が声に被っています。")
         self.assertEqual(
             payload["evidence"][0]["evidence"],
-            "サビ部分のBGMが大きすぎてケンジの声が聞き取りにくい。",
+            "サビ部分のBGMが大きすぎてシュンの声が聞き取りにくい。",
         )
         self.assertEqual(payload["suggested_changes"], ["BGM音量を下げてください。"])
 

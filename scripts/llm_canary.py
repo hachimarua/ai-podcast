@@ -243,7 +243,7 @@ def build_pipeline_prompt(use_notion: bool, news_offset: int = 0,
     from script_generator import build_prompt_content, build_system_instruction
 
     spec = load_episode_formats().formats[episode_format]
-    role_plan = {"navigator": "ケンジ", "explainer": "アミ"}
+    role_plan = {"navigator": "シュン", "explainer": "メイ"}
 
     print("  ニュースを取得中（RSS・APIキー不要）...", flush=True)
     news = collect_latest_news(episode_format=episode_format)
@@ -318,7 +318,7 @@ def evaluate_script(text: str, episode_format: str = "daily") -> dict:
     )
 
     spec = load_episode_formats().formats[episode_format]
-    role_plan = {"navigator": "ケンジ", "explainer": "アミ"}
+    role_plan = {"navigator": "シュン", "explainer": "メイ"}
     script, public_title = split_generated_script_output(text)
 
     out: dict = {"public_title": public_title}
@@ -338,9 +338,9 @@ def evaluate_script(text: str, episode_format: str = "daily") -> dict:
 
     # Spoken text only: the display title is never read aloud.
     spoken = "\n".join(
-        re.sub(r"^(?:ケンジ|アミ)\s*[:：]\s*", "", line.strip())
+        re.sub(r"^(?:シュン|メイ)\s*[:：]\s*", "", line.strip())
         for line in script.splitlines()
-        if re.match(r"^(?:ケンジ|アミ)\s*[:：]", line.strip())
+        if re.match(r"^(?:シュン|メイ)\s*[:：]", line.strip())
     )
     found = [m.strip() for m in re.findall(r"[A-Za-z][A-Za-z0-9.\- ]{1,30}", spoken)]
     found = [m for m in found if len(m) > 1]

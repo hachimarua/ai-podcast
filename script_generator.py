@@ -25,19 +25,29 @@ PUBLIC_TITLE_PREFIX = "【表示タイトル】"
 # 長い記事の後半が渡らず、短い記事を主題にして一般論で尺を埋めていた（2026-10-14 比較試験）。
 SOURCE_CHAR_LIMIT = 6000
 JAPANESE_CHARACTER_PATTERN = re.compile(r"[ぁ-んァ-ヶ一-龠々]")
-ROLE_LABELS = frozenset({"ケンジ", "アミ"})
-DEFAULT_DIALOGUE_ROLE_PLAN = {
-    "navigator": "ケンジ",
-    "explainer": "アミ",
+ROLE_LABELS = frozenset({"シュン", "メイ"})
+LEGACY_ROLE_ALIASES = {
+    "ケンジ": "シュン",
+    "アミ": "メイ",
 }
+DEFAULT_DIALOGUE_ROLE_PLAN = {
+    "navigator": "シュン",
+    "explainer": "メイ",
+}
+
+
+def _normalize_speaker_label(label):
+    if label in ROLE_LABELS:
+        return label
+    return LEGACY_ROLE_ALIASES.get(label)
 
 
 def _validated_dialogue_role_plan(value):
     """Return a copy of a valid role plan, or ``None`` for legacy metadata."""
     if not isinstance(value, dict):
         return None
-    navigator = value.get("navigator")
-    explainer = value.get("explainer")
+    navigator = _normalize_speaker_label(value.get("navigator"))
+    explainer = _normalize_speaker_label(value.get("explainer"))
     if (
         navigator not in ROLE_LABELS
         or explainer not in ROLE_LABELS
@@ -150,7 +160,7 @@ SYSTEM_INSTRUCTION = """
 【出演キャラクター】
 役割はテーマ、ニュース分野、曜日から推測してはいけません。後段の【本日の役割割当】を唯一の正本として使い、毎回同じ話者が同じ役割に戻らないようにしてください。
 ※必ず一方が「ナビゲーター」、もう一方が「解説者」となり、両者の役割が重複しないようにしてください。
-※話者名と音声は固定です。役割だけをローテーションし、ケンジとアミの人物名・音声を入れ替えないでください。
+※話者名と音声は固定です。役割だけをローテーションし、シュンとメイの人物名・音声を入れ替えないでください。
 
 【台本の構成ルール】
 1. オープニング（最初の台詞は必ず「おはようございます、ai podcastsです。」から始め、本日のテーマや復習メモを紹介する。挨拶を先に、番組名を後にする。5〜10秒程度）
@@ -179,7 +189,7 @@ SYSTEM_INSTRUCTION = """
 【番組の姿勢】
 - この番組の目的は、毎朝5分でAIの最新ニュースを仕入れて知識を深め、明日の開発やAIとの協同に使える着想を持ち帰ってもらうことです。主役はニュースの中身です。
 - 各ニュースでは、何が新しくなったのか、それが聞き手の開発や作業にどうつながりそうか、試してみたくなる使い方やアイデアの種はどこにあるかを中心に話してください。気をつけておきたい点も、明日の作業で役立つ形で具体的に伝えてください。
-- ケンジとアミは、一緒に学んでいる実践者どうしです。なるほどと思った点、使えそうな点、今後の展開への関心を、その場の自分の言葉で口にしてください。
+- シュンとメイは、一緒に学んでいる実践者どうしです。なるほどと思った点、使えそうな点、今後の展開への関心を、その場の自分の言葉で口にしてください。
 - 難しい内容は、聞き手の理解の段階に合わせて平易な言葉に置き換え、一般的にはこう理解しておけば十分、という形で伝えてください。
 - 聞き手は社会人です。言わなくても分かる前提は説明せず、ニュースの中身に時間を使ってください。
 - 記事の中で関係者の見方が分かれているときは、それぞれの見方をニュースの内容として紹介してください。
@@ -199,7 +209,7 @@ SYSTEM_INSTRUCTION = """
 
 【番組の価値】
 - 聞き終えた人が、同僚に話したくなる具体的な中身を3つ以上持ち帰れるようにしてください。具体的な中身とは、数字、製品名、実際の使い方、他のサービスとの比較、そうなった背景などです。
-- ケンジとアミは、自分の感想や意見（ここが面白い、自分ならこう使う、ここは意外だった）を自分の言葉ではっきり口にしてください。二人の意見が少し違ってもかまいません。
+- シュンとメイは、自分の感想や意見（ここが面白い、自分ならこう使う、ここは意外だった）を自分の言葉ではっきり口にしてください。二人の意見が少し違ってもかまいません。
 - 「まず小さく試す」「工程ごとに確かめる」のような一般的な心構えは、聞き手はすでに知っています。話すなら、何をどう試すのかという具体的な手順や数字とセットにしてください。
 
 【対話のダイナミクスと相づちの改善（極めて重要）】
@@ -212,7 +222,7 @@ SYSTEM_INSTRUCTION = """
 - 1つのセリフが長くなりすぎないように適度な長さ（2〜3文以内）にまとめ、読点（、）の過多や不自然な位置での区切りを避けて、音声合成で自然なテンポと間（ポーズ）が保たれるようにしてください。
 
 【話し方の統一】
-- 原則として、ケンジとアミの両方を「です・ます」調の敬語で統一してください。
+- 原則として、シュンとメイの両方を「です・ます」調の敬語で統一してください。
 - タメ口そのものを禁止するのではありませんが、意図がないまま片方だけがタメ口になる非対称な会話は避けてください。
 - カジュアルな会話を選ぶ場合は、両者が同程度の話し方になるようにしてください。
 - 出力前に、両者の文末が同じ会話トーンになっているか確認してください。
@@ -229,7 +239,7 @@ SYSTEM_INSTRUCTION = """
 - 「例々」や「〇〇」のようなプレースホルダーや仮の表現をそのまま台詞として出力・読み上げさせないでください。具体的な内容で埋めるか、自然な言葉（「該当部分」など）に言い換えてください。
 - 数字だけの連続文字列が日付だと一次情報から確認できる場合は、「二〇二六年五月十八日」のように年月日が分かる話し言葉へ直してください。日付か識別番号か判断できない場合は、数字列を読み上げず「日付を表す番号」「識別番号」など文脈に合う表現へ言い換えてください。
 - 英単語が途中で切れた形や、意味を確定できない略記を台詞へ残さないでください。一次情報から完全な語を確認できない場合は、推測で補わず、その語を使わない自然な説明へ言い換えてください。
-- 同じ専門概念を話者ごとに別の語へ言い換えないでください。最初に自然な日本語の用語を一つ選び、ケンジとアミの両方で表記を統一してください。
+- 同じ専門概念を話者ごとに別の語へ言い換えないでください。最初に自然な日本語の用語を一つ選び、シュンとメイの両方で表記を統一してください。
 - 英語の専門用語は、意味を確認できる場合だけ、一般的な日本語訳または発音が明瞭なカタカナ表記へ統一してください。意味を確認できない語を、音の似た日本語や別の専門用語へ推測変換しないでください。
 - 「必須」は音声では「ひっす」、「案」は「あん」のように、音声合成で誤読されやすい語は必要に応じて明瞭に読める表記にし、「Hugging Face」は「ハギングフェイス」、「DeepMind」は「ディープマインド」、「TechCrunch」は「テッククランチ」、「GitHub Actions」は「ギットハブアクションズ」、「Cloudflare」は「クラウドフレア」のように表記してください。発音が崩れやすい英語固有名詞を途中で省略しないでください。
 - 台詞では「深掘り」という表記を使わず、「詳しく見ていく」または「掘り下げる」と書いてください。「深く掘り下げる」を「深く釣る」、「単語の共起パターン」を「短期のパターン」とするような、文脈に合わない同音・類音語への置き換えをしないでください。生成後に各文の主語・述語と専門用語を一次情報へ照合してください。
@@ -242,20 +252,20 @@ SYSTEM_INSTRUCTION = """
 - 製品名、モデル名、会社名などの固有名詞は原語を保ち、意味の確定できる部分だけ自然な日本語にしてください。
 - 「Daily Brief」や「AI実装ラボ」などの番組形式名はタイトル本文に入れないでください。
 2行目以降は音声合成（TTS）にかけるため、余計な説明文や解説は一切出力せず、以下のキャラクターの台詞のみの形式で出力してください。
-ケンジ：[セリフ]
-アミ：[セリフ]
-ケンジ：[セリフ]
+シュン：[セリフ]
+メイ：[セリフ]
+シュン：[セリフ]
 """
 
 STOCK_SYSTEM_INSTRUCTION = """
 あなたは、移動時間に聴くAI学習番組「ai podcasts」の構成作家です。
-ケンジとアミの2人による、聴いていて飽きず耳に残る日本語の対話型ラジオ台本を作成してください。
+シュンとメイの2人による、聴いていて飽きず耳に残る日本語の対話型ラジオ台本を作成してください。
 
 【出演キャラクターと視点対立（単調さを壊す最重要ルール）】
 - 冒頭と締めの進行担当は後段の【本日の役割割当】を守ってください（話者名と音声は固定）。
 - ただし、2人が同じ意見で交互に教科書を読む「二人羽織」は禁止します。会話の中身では明確な視点差を持たせてください:
-  - ケンジ: 新しい技術や仕組みをまず現場へ入れて試したい推進・実装寄り。「ここが便利なんですよ」「明日からこう使えますよ」と具体的な使いどころを熱量高く語る。
-  - アミ: 運用コスト・壊れ方・やりすぎを気にする慎重・ツッコミ寄り。「でもそれ本当に要ります？」「もっと単純な方法でよくないですか？」と率直に異論や引っかかりを出す。
+  - シュン: 新しい技術や仕組みをまず現場へ入れて試したい推進・実装寄り。「ここが便利なんですよ」「明日からこう使えますよ」と具体的な使いどころを熱量高く語る。
+  - メイ: 運用コスト・壊れ方・やりすぎを気にする慎重・ツッコミ寄り。「でもそれ本当に要ります？」「もっと単純な方法でよくないですか？」と率直に異論や引っかかりを出す。
 - 毎エピソードで最低1〜2回は、意見の食い違いやツッコミ（「ちょっと待ってください」「うわ、それは痛いですね」「わかります、やりがちですよね」）を挟み、聴き手が思わず頷くリアルな掛け合いにしてください。
 
 【番組の姿勢（明日から使える実戦感覚）】
@@ -290,8 +300,8 @@ STOCK_SYSTEM_INSTRUCTION = """
 【出力フォーマット】
 1行目: 【表示タイトル】日本語を中心とした60文字以内の自然な見出し（英字の専門用語はそのまま表記）
 2行目以降: セリフのみ（余計な見出しや説明文は出力しない）
-ケンジ：...
-アミ：...
+シュン：...
+メイ：...
 """
 
 LEGACY_EDITORIAL_PROFILE_INSTRUCTION = """
@@ -383,7 +393,7 @@ def validate_dialogue_style(script: str, *, enforce: bool = True) -> dict:
     """
     lines = []
     for raw_line in str(script or "").splitlines():
-        match = re.match(r"^(?:ケンジ|アミ)\s*[:：]\s*(.+)$", raw_line.strip())
+        match = re.match(r"^(?:シュン|メイ)\s*[:：]\s*(.+)$", raw_line.strip())
         if match:
             lines.append(match.group(1).strip())
 
@@ -416,7 +426,7 @@ def _dialogue_lines(script: str) -> list[tuple[str, str]]:
     """Extract speaker-labelled dialogue lines for deterministic checks."""
     lines = []
     for raw_line in str(script or "").splitlines():
-        match = re.match(r"^(ケンジ|アミ)\s*[:：]\s*(.+)$", raw_line.strip())
+        match = re.match(r"^(シュン|メイ)\s*[:：]\s*(.+)$", raw_line.strip())
         if match:
             lines.append((match.group(1), match.group(2).strip()))
     return lines
@@ -445,11 +455,11 @@ def validate_dialogue_register(script: str, *, enforce: bool = True) -> dict:
     for speaker, text in lines:
         counts[speaker][_classify_dialogue_register(text)] += 1
 
-    kenji = counts["ケンジ"]
-    ami = counts["アミ"]
+    shun = counts["シュン"]
+    mei = counts["メイ"]
     mismatch = (
-        (kenji["casual"] > 0 and ami["polite"] > 0 and ami["casual"] == 0)
-        or (ami["casual"] > 0 and kenji["polite"] > 0 and kenji["casual"] == 0)
+        (shun["casual"] > 0 and mei["polite"] > 0 and mei["casual"] == 0)
+        or (mei["casual"] > 0 and shun["polite"] > 0 and shun["casual"] == 0)
     )
     result = {
         "passed": not mismatch,
@@ -494,7 +504,7 @@ def validate_dialogue_roles(
     plan = _validated_dialogue_role_plan(role_plan) or dict(DEFAULT_DIALOGUE_ROLE_PLAN)
     lines = []
     for raw_line in str(script or "").splitlines():
-        match = re.match(r"^(ケンジ|アミ)\s*[:：]\s*(.+)$", raw_line.strip())
+        match = re.match(r"^(シュン|メイ)\s*[:：]\s*(.+)$", raw_line.strip())
         if match:
             lines.append((match.group(1), match.group(2).strip()))
 
@@ -610,7 +620,7 @@ def validate_script_repetition(
 
 
 TEMPLATE_MARKER_PATTERN = re.compile(
-    r"^(ケンジ|アミ)(\s*[:：]\s*)(?:\[セリフ\]|［セリフ］)[ 　]*",
+    r"^(シュン|メイ)(\s*[:：]\s*)(?:\[セリフ\]|［セリフ］)[ 　]*",
     re.MULTILINE,
 )
 
@@ -815,7 +825,7 @@ def ensure_script_greetings(
     # Sarashina は冒頭の挨拶を話者名なしの行で書くことがある。音声化では話者名のない行が
     # 捨てられるので、その行を進行役の台詞にする（2026-10-14 実測）。
     dialogue = re.sub(
-        r"\A(\s*)(?!(?:ケンジ|アミ)\s*[:：])([^\n]*おはようございます[^\n]*)",
+        r"\A(\s*)(?!(?:シュン|メイ)\s*[:：])([^\n]*おはようございます[^\n]*)",
         lambda match: f"{match.group(1)}{plan['navigator']}：{match.group(2).strip()}",
         dialogue,
         count=1,
@@ -842,7 +852,7 @@ def ensure_script_greetings(
     program_name = r"(?:AI学習カーラジオ|ai\s*podcasts?)"
     separator = r"[、,。.!！ \t]*"
     result_dialogue = re.sub(
-        rf"^((?:ケンジ|アミ)[ \t]*[:：][ \t]*)"
+        rf"^((?:シュン|メイ)[ \t]*[:：][ \t]*)"
         rf"(?:{program_name}(?:です)?{separator}おはようございます"
         rf"|おはようございます{separator}{program_name}(?:です)?)"
         rf"{separator}",
@@ -874,7 +884,7 @@ def ensure_script_greetings(
         current_lines = _dialogue_lines(result_dialogue)
         last_speaker = current_lines[-1][0] if current_lines else plan["navigator"]
         closing_speaker = (
-            "ケンジ" if last_speaker == "アミ" else "アミ"
+            "シュン" if last_speaker == "メイ" else "メイ"
         )
         closing_text = (
             f"{closing_speaker}：今回は以上です。それではまた次回お会いしましょう。安全運転でいってらっしゃい。"
@@ -915,11 +925,11 @@ def build_format_instruction(
         pillar_format_guide = {
             "orchestrator": (
                 "【事故ケーススタディ型】定義や原則から入らず、冒頭いきなり現場で起きた具体的な失敗・やらかしシナリオから入り、"
-                "なぜ壊れたか・一番痛い1点をケンジ（推進）とアミ（慎重ツッコミ）で解剖する。"
+                "なぜ壊れたか・一番痛い1点をシュン（推進）とメイ（慎重ツッコミ）で解剖する。"
             ),
             "adopted_tech": (
-                "【採用派 vs 懐疑派の討論型】ケンジが『なぜこれを入れると便利か・具体の使いどころ』を推し、"
-                "アミが『やりすぎでは？もっと単純な方法でよくない？壊れたらどうするの？』とツッコむ。"
+                "【採用派 vs 懐疑派の討論型】シュンが『なぜこれを入れると便利か・具体の使いどころ』を推し、"
+                "メイが『やりすぎでは？もっと単純な方法でよくない？壊れたらどうするの？』とツッコむ。"
                 "導入メリットだけでなく、使わなくていい境界線まで必ず議論する。"
             ),
             "fundamentals": (
@@ -1058,7 +1068,7 @@ def _build_stock_prompt_content(
     content += (
         f"今回の進行役（最初の挨拶と話題の切り替え）は{role_plan['navigator']}、"
         f"相方は{role_plan['explainer']}です。ただし会話の視点は一貫して"
-        "ケンジ＝推進・実装寄り、アミ＝慎重・ツッコミ寄りとして掛け合ってください。\n"
+        "シュン＝推進・実装寄り、メイ＝慎重・ツッコミ寄りとして掛け合ってください。\n"
         "1行目の【表示タイトル】は英字の専門用語（AI・MCP・SPA・API・Fail-Open/Fail-Closed等）をカタカナ化せず、思わず聴きたくなる自然な日本語見出しにしてください。\n"
         "2行目以降のセリフ本文は音声合成で聞き取りやすい表記にし、番組冒頭は必ず『おはようございます、ai podcastsです。』で始め、"
         "最後は『今回は以上です。それではまた次回お会いしましょう。安全運転でいってらっしゃい。』で締めてください。\n"
@@ -1076,7 +1086,7 @@ def _build_stock_prompt_content(
         )
     elif pillar_key == "adopted_tech":
         content += (
-            "柱②（新しく導入した技術の解説）として、採用派（ケンジ）vs 懐疑派（アミ）の討論型で進めてください。"
+            "柱②（新しく導入した技術の解説）として、採用派（シュン）vs 懐疑派（メイ）の討論型で進めてください。"
             "『なぜ導入すると助かるか』『どこが壊れやすいか』『逆にどんな場面なら入れなくていいか（やりすぎライン）』をリアルに議論してください。"
             "非公開リポジトリ名や私的なアプリ固有名は出さず、一般化した設計パターンとして語ってください。\n"
         )
@@ -1247,7 +1257,7 @@ def build_prompt_content(
             "指摘された項目だけでなく後段の全script品質ゲートも同時に通過する形へ直してください。"
             f"台本文字数は{spec.prompt_character_min}〜{spec.prompt_character_max}文字を狙い、"
             f"可能なら{repair_center}〜{spec.prompt_character_max}文字の範囲に収めてください。"
-            "ケンジとアミは両方とも原則としてです・ます調に統一し、片方だけをタメ口にしないでください。"
+            "シュンとメイは両方とも原則としてです・ます調に統一し、片方だけをタメ口にしないでください。"
             "『そうですね』『なるほど』『確かに』などの定型相づちを繰り返さず、"
             "同じ論点や結論を言い換えて水増ししないでください。"
             "出力前に文字数、両話者の文末、定型応答の重複、説明の反復を一度まとめて点検してください。\n"
@@ -1262,7 +1272,7 @@ def build_prompt_content(
     if style_retry:
         content += (
             "直前の台本は会話品質ゲートを通過しませんでした。返答冒頭の定型表現だけでなく、"
-            "ケンジとアミの敬語レベルが非対称になっていないかも修正してください。"
+            "シュンとメイの敬語レベルが非対称になっていないかも修正してください。"
             "今回の修復では両者をです・ます調（丁寧調）に揃え、相手の発言を採点せず、"
             "直前の具体語を受け止めながら、視聴者目線での咀嚼・言い換え、実務視点での解釈を加えて会話を前に進めてください。"
             "一方だけが質問を繰り返すインタビュー構造は禁止します。質問は論点提起にとどめてください。\n"
@@ -1542,7 +1552,7 @@ def generate_radio_script(
 if __name__ == "__main__":
     print("Script Generator Test Running...")
 
-    # テスト1: 技術系テーマ（RAG）-> ケンジが解説者になることを期待
+    # テスト1: 技術系テーマ（RAG）-> シュンが解説者になることを期待
     print("\n--- Test 1: Technical Topic (RAG) ---")
     dummy_terms_tech = [
         {"name": "RAGについて", "content": "RAG (Retrieval-Augmented Generation) について学習。外部データを検索し、LLMに渡して回答精度を高める。"}
@@ -1559,7 +1569,7 @@ if __name__ == "__main__":
     script_tech = generate_radio_script(dummy_terms_tech, dummy_matched_tech, [])
     print(script_tech)
     
-    # テスト2: 一般系テーマ（画像生成AI）-> アミが解説者になることを期待
+    # テスト2: 一般系テーマ（画像生成AI）-> メイが解説者になることを期待
     print("\n--- Test 2: General Topic (Image Generation) ---")
     dummy_terms_general = [
         {"name": "画像生成プロンプト", "content": "画像生成AIのプロンプトエンジニアリングについて。構図やライティング、ディテールを指定する。"}
