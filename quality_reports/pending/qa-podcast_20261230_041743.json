@@ -1,0 +1,40 @@
+{
+  "broadcast_date": "2026-12-30",
+  "category": "audio_quality",
+  "created_at": "2026-12-29T19:22:10.473513+00:00",
+  "decided_at": null,
+  "decision_reason": null,
+  "episode_id": "podcast_20261230_041743",
+  "evidence": [
+    {
+      "category": "other",
+      "evidence": "音声本体が確認できないため、声の入れ替わり・BGM音量・無音・クリッピング等は未検証。",
+      "severity": "info",
+      "timestamp": "unknown"
+    },
+    {
+      "category": "pronunciation",
+      "evidence": "文字起こしで「病がせる」（描画させる）、05:15で「異常している」（移譲している）と誤変換様の表現あり。",
+      "severity": "info",
+      "timestamp": "02:20"
+    },
+    {
+      "category": "format",
+      "evidence": "前半のジェミニヘリウムの話題が短く終わり、後半はPR視覚検収の議論が中心。",
+      "severity": "info",
+      "timestamp": "00:20"
+    }
+  ],
+  "overall_score": 3,
+  "proposal_id": "qa-podcast_20261230_041743",
+  "safe_auto_apply": false,
+  "schema_version": 1,
+  "severity": "info",
+  "status": "pending",
+  "suggested_changes": [
+    "公開前に実音声で話者維持とBGMバランスを目視・試聴確認する。",
+    "該当箇所の実発音が滑らかか確認し、必要なら台本表記をひらがな化する。",
+    "次回以降は冒頭テーマと本論の比重をより明確に揃える。"
+  ],
+  "summary": "並列エージェント向け高速モデルを起点に、PRごとの自動視覚検収の設計・コスト管理・権限境界・適用判断基準を整理した解説番組。構成の堂々巡りはなく、対等な議論形式で実務上の判断軸を提示できている。"
+}
