@@ -55,12 +55,35 @@ class ConversationalPillarPromptTests(unittest.TestCase):
         inst_fund = script_generator.build_system_instruction("stock", spec, pillar="fundamentals")
 
         self.assertIn("事故ケーススタディ型", inst_orch)
-        self.assertIn("採用派 vs 懐疑派の討論型", inst_tech)
+        self.assertIn("実践導入共有型", inst_tech)
         self.assertIn("歴史・実在プロダクト解剖型", inst_fund)
         for inst in (inst_orch, inst_tech, inst_fund):
             self.assertNotIn("【4幕構成テンプレート（必須）】", inst)
+            self.assertNotIn("慎重・ツッコミ寄り", inst)
+            self.assertNotIn("採用派 vs 懐疑派", inst)
+            self.assertNotIn("ちょっと待ってください", inst)
+            self.assertIn("持ち寄り勉強会形式", inst)
+            self.assertIn("メタ発言はしない", inst)
             self.assertIn("シュン", inst)
             self.assertIn("メイ", inst)
+
+    def test_stock_prompt_content_uses_collaborative_presenter_rotation_without_adversarial_roles(self):
+        spec = episode_formats.load_episode_formats().formats["stock"]
+        prompt = script_generator.build_prompt_content(
+            [{"name": "テスト技術", "content": "導入の要点"}],
+            [],
+            [],
+            episode_format="stock",
+            spec=spec,
+            pillar="adopted_tech",
+            role_plan={"navigator": "シュン", "explainer": "メイ"},
+        )
+        self.assertIn("進行・対話相手はシュン", prompt)
+        self.assertIn("持ち寄って紹介する担当（解説者）はメイ", prompt)
+        self.assertIn("実践導入共有型", prompt)
+        self.assertIn("メタ発言は不要", prompt)
+        self.assertNotIn("採用派（シュン）vs 懐疑派（メイ）", prompt)
+        self.assertNotIn("慎重・ツッコミ寄り", prompt)
 
 
 class GeminiTtsSynthesisTests(unittest.TestCase):

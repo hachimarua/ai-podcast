@@ -10,24 +10,6 @@
     <itunes:category text="Technology"/>
     <itunes:image href="https://hachimarua.github.io/ai-podcast/cover.png"/>
     <item>
-      <title>普遍基礎の再解釈｜VS Codeから最新AIまで貫く「器とモジュール分離」の設計術</title>
-      <description>普遍基礎の再解釈（6〜8分）｜テーマ: VS Codeから最新AIまで貫く「器とモジュール分離」の設計術</description>
-      <pubDate>Sat, 02 Jan 2027 04:17:42 +0900</pubDate>
-      <enclosure url="https://hachimarua.github.io/ai-podcast/episodes/podcast_20270102_041742.mp3" length="3665492" type="audio/mpeg"/>
-      <guid isPermaLink="false">podcast_20270102_041742.mp3</guid>
-      <itunes:author>Antigravity Agent</itunes:author>
-      <itunes:duration>06:23</itunes:duration>
-    </item>
-    <item>
-      <title>導入技術解説｜PRごとの自動スクショとAI視覚検収、CI枠を溶かさず回す境界線</title>
-      <description>導入技術解説（6〜8分）｜テーマ: PRごとの自動スクショとAI視覚検収、CI枠を溶かさず回す境界線</description>
-      <pubDate>Wed, 30 Dec 2026 04:17:43 +0900</pubDate>
-      <enclosure url="https://hachimarua.github.io/ai-podcast/episodes/podcast_20261230_041743.mp3" length="3485492" type="audio/mpeg"/>
-      <guid isPermaLink="false">podcast_20261230_041743.mp3</guid>
-      <itunes:author>Antigravity Agent</itunes:author>
-      <itunes:duration>06:04</itunes:duration>
-    </item>
-    <item>
       <title>AI統括ナレッジ｜【v2初回】長文丸投げでAPI課金が爆発？モデルの階層化と役割分担</title>
       <description>AI統括ナレッジ（6〜8分）｜テーマ: 【v2初回】長文丸投げでAPI課金が爆発？モデルの階層化と役割分担</description>
       <pubDate>Tue, 29 Dec 2026 08:23:14 +0900</pubDate>

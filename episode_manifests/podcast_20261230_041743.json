@@ -265,7 +265,10 @@
   "pipeline_version": "phase8",
   "primary_topic": "PRごとの自動スクショとAI視覚検収、CI枠を溶かさず回す境界線",
   "public_topic": "PRごとの自動スクショとAI視覚検収、CI枠を溶かさず回す境界線",
-  "publish_status": "published",
+  "publish_status": "withdrawn",
+  "withdrawn_at": "2027-01-02T11:00:00+09:00",
+  "withdrawn_reason": "dialogue_tone_redesign_collaborative_format",
+  "incident_summary": "対立型ロール設定により否定応答が連続したため、持ち寄り勉強会形式への刷新にあわせて履歴を残した上で公開RSSから取り下げ。",
   "schema_version": 1,
   "script_minhash": [
     10259585407895290,
