@@ -177,6 +177,30 @@ class GeminiTtsSynthesisTests(unittest.TestCase):
             self.assertTrue(ok)
             edge_mock.assert_awaited_once()
 
+    def test_mix_bgm_applies_post_mix_peak_limiter_without_auto_leveling(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            speech_path = Path(tmp) / "speech.wav"
+            speech_path.write_bytes(b"RIFF")
+            out_path = Path(tmp) / "out.mp3"
+
+            captured = {}
+
+            def fake_run(cmd, **kwargs):
+                captured["cmd"] = cmd
+                return MagicMock(returncode=0, stdout="", stderr="")
+
+            with (
+                patch.object(audio_generator, "download_default_bgms"),
+                patch.object(audio_generator, "_get_audio_duration", return_value=300.0),
+                patch.object(audio_generator.subprocess, "run", side_effect=fake_run),
+            ):
+                ok = audio_generator.mix_bgm(str(speech_path), str(out_path))
+
+        self.assertTrue(ok)
+        filter_arg = captured["cmd"][captured["cmd"].index("-filter_complex") + 1]
+        self.assertIn("amix=inputs=2:duration=first:dropout_transition=3:normalize=0,", filter_arg)
+        self.assertIn("alimiter=limit=0.84:attack=5:release=50:level=0[a]", filter_arg)
+
     def test_workflow_sets_tts_provider_to_gemini(self):
         workflow = Path(".github/workflows/podcast.yml").read_text(encoding="utf-8")
         self.assertIn('TTS_PROVIDER: "gemini"', workflow)
