@@ -64,6 +64,9 @@ GEMINI_VOICE_EQ_FILTER = (
     "highpass=f=80,lowshelf=f=200:g=-3,highshelf=f=5500:g=-7:t=q:w=0.7,"
     "lowpass=f=8000:p=2,lowpass=f=8000:p=2,loudnorm=I=-16:LRA=11:TP=-2"
 )
+# BGM合成後の瞬間ピーク超過（peak_too_high: > -0.1dB）を防ぐルックアヘッドリミッター
+# limit=0.84 (約-1.5dB), level=0 (自動ゲインアップ無効) でMP3エンコード時のオーバーシュート余白を確保
+BGM_MIX_LIMITER_FILTER = "alimiter=limit=0.84:attack=5:release=50:level=0"
 
 TTS_RETRY_DELAYS_SECONDS = (3, 7, 15)
 
@@ -223,6 +226,7 @@ def mix_bgm(speech_mp3_path, output_mp3_path):
         # volumeで指定音量にスケール
         # afadeでbgmを自然にフェードイン＆フェードアウト
         # amixのduration=firstで最初のインプット（speech）の長さに合わせる
+        # 最後にalimiterで合成ピークを約-1.5dBに抑え、MP3変換後のpeak_too_highを防ぐ
         cmd = [
             "ffmpeg", "-y",
             "-i", speech_mp3_path,
@@ -232,7 +236,8 @@ def mix_bgm(speech_mp3_path, output_mp3_path):
             f"[1:a]loudnorm=I=-20:LRA=11:TP=-1.5,volume={bgm_volume},"
             f"afade=t=in:st=0:d={fade_in_duration:.2f},"
             f"afade=t=out:st={fade_out_start:.2f}:d={fade_out_duration:.2f}[bgm_faded];"
-            f"[0:a][bgm_faded]amix=inputs=2:duration=first:dropout_transition=3:normalize=0[a]",
+            f"[0:a][bgm_faded]amix=inputs=2:duration=first:dropout_transition=3:normalize=0,"
+            f"{BGM_MIX_LIMITER_FILTER}[a]",
             "-map", "[a]",
             "-c:a", "libmp3lame",
             "-q:a", "4",
