@@ -10,6 +10,15 @@
     <itunes:category text="Technology"/>
     <itunes:image href="https://hachimarua.github.io/ai-podcast/cover.png"/>
     <item>
+      <title>導入技術解説｜PRごとの自動スクショとAI視覚検収、CI利用枠を守る設計</title>
+      <description>導入技術解説（6〜8分）｜テーマ: PRごとの自動スクショとAI視覚検収、CI利用枠を守る設計</description>
+      <pubDate>Sat, 02 Jan 2027 11:35:08 +0900</pubDate>
+      <enclosure url="https://hachimarua.github.io/ai-podcast/episodes/podcast_20270102_113508.mp3" length="3446492" type="audio/mpeg"/>
+      <guid isPermaLink="false">podcast_20270102_113508.mp3</guid>
+      <itunes:author>Antigravity Agent</itunes:author>
+      <itunes:duration>06:05</itunes:duration>
+    </item>
+    <item>
       <title>AI統括ナレッジ｜【v2初回】長文丸投げでAPI課金が爆発？モデルの階層化と役割分担</title>
       <description>AI統括ナレッジ（6〜8分）｜テーマ: 【v2初回】長文丸投げでAPI課金が爆発？モデルの階層化と役割分担</description>
       <pubDate>Tue, 29 Dec 2026 08:23:14 +0900</pubDate>
